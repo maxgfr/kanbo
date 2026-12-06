@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@kanbo/core": "workspace:*",
+    "pqbox": "^1.2.1",
     "@kanbo/crypto": "workspace:*"
   }
 }

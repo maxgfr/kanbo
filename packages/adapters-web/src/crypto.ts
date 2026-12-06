@@ -2,26 +2,9 @@ import type { Storage } from '@kanbo/core'
 import { readToken as unframeToken } from '@kanbo/crypto/token'
 import { sealedStore } from 'llm-connect/sealed-store'
 
-/**
- * Encryption at rest, with a key JavaScript cannot read.
- *
- * The access token is the one secret Kanbo holds, and it is worth more than
- * the board: it can write to a repository. Keeping it in `localStorage` as
- * plain text means any script that runs on this origin — a compromised
- * dependency, a browser extension — walks off with it.
- *
- * So it is sealed by llm-connect's `sealedStore`: AES-GCM under a
- * **non-extractable** `CryptoKey` kept in IndexedDB by reference, a fresh nonce
- * on every write, and the secret's name bound to the ciphertext. `exportKey` on
- * that key throws; there is no code path, ours or anyone else's, that turns it
- * back into bytes. An attacker with script execution can still ask the browser
- * to decrypt, which is why this is a meaningful raising of the bar rather than
- * a guarantee — but the difference between "steal the token" and "must run code
- * on the page while it is open" is the difference that matters.
- *
- * Its database is prefixed with the app: every project of the account shares
- * this origin's IndexedDB.
- */
+/** GitHub token storage uses the shared PQBox-backed llm-connect sealed store.
+ * Historical WebCrypto records are read-only and upgraded after authenticated
+ * decryption. An IndexedDB key does not defend against code on the same origin. */
 export const SEALED_DB = 'kanbo-sealed'
 const TOKEN = 'forge.token'
 
@@ -78,8 +61,7 @@ async function readLegacyToken(storage: Storage): Promise<string | null> {
 
   const key = await legacyKey()
   if (!key) {
-    // Its key is gone: that ciphertext can never be opened again.
-    await dropLegacy(storage)
+    // Keep the old record: a temporarily locked/unavailable key must not erase it.
     return null
   }
   return unframeToken(storage, {

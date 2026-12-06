@@ -62,6 +62,9 @@ importers:
       '@kanbo/crypto':
         specifier: workspace:*
         version: link:../crypto
+      pqbox:
+        specifier: ^1.2.1
+        version: 1.2.1
 
   packages/adapters-web:
     dependencies:
@@ -72,8 +75,8 @@ importers:
         specifier: workspace:*
         version: link:../crypto
       llm-connect:
-        specifier: ^2.8.0
-        version: 2.8.0(react@19.3.1)
+        specifier: ^3.0.5
+        version: 3.0.5(react@19.3.1)
 
   packages/cli:
     dependencies:
@@ -98,9 +101,9 @@ importers:
       '@kanbo/core':
         specifier: workspace:*
         version: link:../core
-      hash-wasm:
-        specifier: ^4.12.0
-        version: 4.12.0
+      pqbox:
+        specifier: ^1.2.1
+        version: 1.2.1
 
   packages/mcp:
     dependencies:
@@ -1220,8 +1223,8 @@ packages:
   color-name@1.1.4:
     resolution: {integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==}
 
-  commander@15.0.0:
-    resolution: {integrity: sha512-z67u4ZhzCL/Tydu1lJARtEZYWbWaN7oYLHbsuzocr6y4N6WZAagG3RQ4FW61V1/0+jImpj293XfrcYnd1qxtPg==}
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
   compare-func@2.0.0:
@@ -1611,9 +1614,6 @@ packages:
     resolution: {integrity: sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==}
     engines: {node: '>= 0.4'}
 
-  hash-wasm@4.12.0:
-    resolution: {integrity: sha512-+/2B2rYLb48I/evdOIhP+K/DD2ca2fgBjp6O+GBEnCDk2e4rpeXIK8GvIyRPjTezgmWn9gmKwkQjjx6BtqDHVQ==}
-
   hasown@2.0.4:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
@@ -1881,20 +1881,32 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  llm-connect@2.8.0:
-    resolution: {integrity: sha512-1Ml1RjxmVLW4Eje2kttnccEGVe0H80+FvwX//CLWG7O7HaGXJmk9go42OAJnCNLjquVfqsvAAnQaFp+pdqfbQQ==}
+  llm-connect@3.0.5:
+    resolution: {integrity: sha512-y9zeH/peuyXeK5YjUFSqNasZ7/8fsay/qwJj9NlvfbhmdTxpbsYRUl7hNIdPgScTGb1e4oGVrbDXWfIc/GIFzw==}
     peerDependencies:
       '@ai-sdk/anthropic': ^4.0.0
+      '@ai-sdk/elevenlabs': ^3.0.0
+      '@ai-sdk/fal': ^3.0.0
+      '@ai-sdk/gateway': ^4.0.0
       '@ai-sdk/google': ^4.0.0
       '@ai-sdk/mistral': ^4.0.0
       '@ai-sdk/openai': ^4.0.0
       '@ai-sdk/openai-compatible': ^3.0.0
+      '@ai-sdk/replicate': ^3.0.0
+      '@ai-sdk/xai': ^5.0.0
       '@huggingface/transformers': ^4.0.0
       ai: ^7.0.0
       onnxruntime-web: '>=1.22.0'
       react: '>=18'
+      webslm: '>=0.1.0 <1.0.0'
     peerDependenciesMeta:
       '@ai-sdk/anthropic':
+        optional: true
+      '@ai-sdk/elevenlabs':
+        optional: true
+      '@ai-sdk/fal':
+        optional: true
+      '@ai-sdk/gateway':
         optional: true
       '@ai-sdk/google':
         optional: true
@@ -1904,6 +1916,10 @@ packages:
         optional: true
       '@ai-sdk/openai-compatible':
         optional: true
+      '@ai-sdk/replicate':
+        optional: true
+      '@ai-sdk/xai':
+        optional: true
       '@huggingface/transformers':
         optional: true
       ai:
@@ -1912,9 +1928,11 @@ packages:
         optional: true
       react:
         optional: true
+      webslm:
+        optional: true
 
-  llm-models@1.14.1:
-    resolution: {integrity: sha512-wxfW5mdIVBq7CsozzRbZeKxD6d6ntQuGvh81OJmh3sQCAiDvLro61Xh5IZxkOr6Jzzd66+v1pUymG4rx4j4now==}
+  llm-models@1.16.5:
+    resolution: {integrity: sha512-Qf5jz5zhEZveSTY7ydh5ijVo7ULeZYa2bEcaIul2YRNo29eGFAPNUBVejxbYAShPkiZnHGgFchdz18DNK+wqNg==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
@@ -2303,6 +2321,10 @@ packages:
   postcss@8.5.32:
     resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
+
+  pqbox@1.2.1:
+    resolution: {integrity: sha512-QoFtmDOL+aheeJvzvRQk8GGzrSyb2tYGH7xFvJLn+dBHYLT1z8cwAHsPKs+FHSNfb19TxTCDJl1tVFUAEdheMg==}
+    engines: {node: '>=20'}
 
   prettier@3.9.6:
     resolution: {integrity: sha512-OpN0zzVdiaiAhxpuuj5efpIS4sY9j7bY6uR5mnj5yPzGkdkjNKSJeUThPb60Jw29QuAZgA4o+/iB49kFiaBX6g==}
@@ -3903,7 +3925,7 @@ snapshots:
 
   color-name@1.1.4: {}
 
-  commander@15.0.0: {}
+  commander@15.1.0: {}
 
   compare-func@2.0.0:
     dependencies:
@@ -4322,8 +4344,6 @@ snapshots:
 
   has-symbols@1.1.0: {}
 
-  hash-wasm@4.12.0: {}
-
   hasown@2.0.4:
     dependencies:
       function-bind: 1.1.2
@@ -4552,19 +4572,20 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  llm-connect@2.8.0(react@19.3.1):
+  llm-connect@3.0.5(react@19.3.1):
     dependencies:
-      llm-models: 1.14.1
+      llm-models: 1.16.5
+      pqbox: 1.2.1
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  llm-models@1.14.1:
+  llm-models@1.16.5:
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
-      commander: 15.0.0
+      commander: 15.1.0
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
@@ -4846,6 +4867,8 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.2.2
+
+  pqbox@1.2.1: {}
 
   prettier@3.9.6: {}
 

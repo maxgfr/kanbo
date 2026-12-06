@@ -176,12 +176,12 @@ describe('a token saved by the previous version', () => {
     expect(storage.entries.has('forge.token')).toBe(false)
   })
 
-  it('is dropped when its key is gone, since nothing can open it any more', async () => {
+  it('is retained when its key is unavailable to avoid irreversible loss', async () => {
     const storage = memoryStorage()
     await legacyToken(storage, TOKEN, false)
 
     expect(await readToken(storage)).toBeNull()
-    expect(storage.entries.has('forge.token')).toBe(false)
+    expect(storage.entries.has('forge.token')).toBe(true)
   })
 
   it('is replaced by a newly saved token', async () => {

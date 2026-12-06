@@ -1,5 +1,6 @@
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { decrypt, encrypt, generateKey } from 'pqbox'
 
 import type { Ciphertext, Crypto as CryptoPort, Storage } from '@kanbo/core'
 import { readToken as unframeToken, storeToken as frameToken } from '@kanbo/crypto/token'
@@ -26,26 +27,28 @@ import { readToken as unframeToken, storeToken as frameToken } from '@kanbo/cryp
 const KEY_FILE = 'crypto.key'
 const KEY_MODE = 0o600
 
-async function keyFor(root: string): Promise<CryptoKey> {
+const AAD = new TextEncoder().encode('kanbo/v2/forge-token\0')
+
+async function keyFor(root: string, create: boolean): Promise<Uint8Array> {
   const path = join(root, KEY_FILE)
-
-  let raw: Uint8Array
   try {
-    raw = new Uint8Array(await readFile(path))
-    // A key file of the wrong length is not a key. Regenerating would silently
-    // orphan whatever it had encrypted, so refuse instead of guessing.
-    if (raw.length !== 32) throw new Error(`${path} is not a 32-byte key.`)
-  } catch (error) {
-    if (error instanceof Error && !('code' in error)) throw error
-    raw = crypto.getRandomValues(new Uint8Array(32))
-    await mkdir(root, { recursive: true })
-    await writeFile(path, raw, { mode: KEY_MODE })
-    // writeFile honours `mode` only when it creates the file; an existing one
-    // keeps whatever it had, so say it again rather than assume.
+    const raw = new Uint8Array(await readFile(path))
+    if (raw.length !== 32) throw new Error('Invalid key file.')
     await chmod(path, KEY_MODE)
+    return raw
+  } catch (error) {
+    if (!create || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    const raw = generateKey()
+    await mkdir(root, { recursive: true })
+    try {
+      await writeFile(path, raw, { mode: KEY_MODE, flag: 'wx' })
+      return raw
+    } catch (err) {
+      raw.fill(0)
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err
+      return keyFor(root, false)
+    }
   }
-
-  return crypto.subtle.importKey('raw', toBuffer(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
 }
 
 /** Narrow a view to a plain ArrayBuffer, which is what WebCrypto accepts. */
@@ -56,26 +59,33 @@ function toBuffer(view: Uint8Array): ArrayBuffer {
 export function nodeCrypto(root: string): CryptoPort {
   return {
     async encrypt(plaintext) {
-      const key = await keyFor(root)
-      // A fresh nonce per message. Reusing one under AES-GCM is catastrophic,
-      // so it is generated here and never derived from anything.
-      const iv = crypto.getRandomValues(new Uint8Array(12))
-      const data = await crypto.subtle.encrypt(
-        { name: 'AES-GCM', iv: toBuffer(iv) },
-        key,
-        toBuffer(plaintext),
-      )
-      return { iv, data: new Uint8Array(data) }
+      const key = await keyFor(root, true)
+      try {
+        // The empty IV identifies the v2 token frame. PQBox owns the nonce.
+        return { iv: new Uint8Array(), data: encrypt(key, plaintext, { aad: AAD }) }
+      } finally {
+        key.fill(0)
+      }
     },
 
     async decrypt(ciphertext: Ciphertext) {
-      const key = await keyFor(root)
-      const plain = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: toBuffer(ciphertext.iv) },
-        key,
-        toBuffer(ciphertext.data),
-      )
-      return new Uint8Array(plain)
+      const key = await keyFor(root, false)
+      try {
+        if (ciphertext.iv.length === 0) return decrypt(key, ciphertext.data, { aad: AAD })
+        if (ciphertext.iv.length !== 12) throw new Error('Unsupported token format.')
+        // Read-only v1 compatibility.
+        const legacy = await crypto.subtle.importKey('raw', toBuffer(key), 'AES-GCM', false, [
+          'decrypt',
+        ])
+        const plain = await crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv: toBuffer(ciphertext.iv) },
+          legacy,
+          toBuffer(ciphertext.data),
+        )
+        return new Uint8Array(plain)
+      } finally {
+        key.fill(0)
+      }
     },
   }
 }
