@@ -41,11 +41,9 @@ function check(name: string, ok: boolean, detail = ''): void {
  * arrives as a diff somebody reviewed rather than as a transitive surprise.
  */
 const BUNDLED_DEPENDENCIES: Record<string, readonly string[]> = {
-  // hash-wasm is Argon2id, for share passphrases. It is in this bin and must
-  // not be in the other: `@kanbo/adapters-node` deliberately does not
-  // re-export share encryption, because the MCP server reaches that barrel for
-  // its token vault and would otherwise carry 600 KiB of wasm it never runs.
-  'kanbo.js': ['fractional-indexing', 'hash-wasm'],
+  // PQBox is the single cryptographic dependency for both shares and saved
+  // credentials. Its embedded WASM is an intentional, reviewed dependency.
+  'kanbo.js': ['fractional-indexing', 'pqbox'],
   // All of these arrive with the MCP SDK, which validates tool arguments with
   // zod and publishes JSON Schema through ajv.
   'kanbo-mcp.js': [
@@ -56,6 +54,7 @@ const BUNDLED_DEPENDENCIES: Record<string, readonly string[]> = {
     'fast-uri',
     'fractional-indexing',
     'json-schema-traverse',
+    'pqbox',
     'zod',
     'zod-to-json-schema',
   ],
@@ -69,8 +68,10 @@ const BUNDLED_DEPENDENCIES: Record<string, readonly string[]> = {
  * ships and every parser zod has, and which nothing else would notice.
  */
 const SIZE_LIMIT: Record<string, number> = {
-  'kanbo.js': 340 * 1024,
-  'kanbo-mcp.js': 1300 * 1024,
+  // Measured after the PQBox migration: 996 KiB and 1734 KiB. Keep
+  // a narrow ceiling that still detects unintended bundles.
+  'kanbo.js': 1120 * 1024,
+  'kanbo-mcp.js': 1950 * 1024,
 }
 
 const SHEBANG = '#!/usr/bin/env node'
