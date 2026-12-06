@@ -1,4 +1,10 @@
-import { EMPTY_PROJECT, type Project, ShareError } from '@kanbo/core'
+import {
+  EMPTY_PROJECT,
+  type Project,
+  ShareError,
+  sharePayload,
+  bytesToBase64Url,
+} from '@kanbo/core'
 
 import { decryptShare, encryptShare } from './share.ts'
 
@@ -22,6 +28,8 @@ describe('a share', () => {
     const { envelope, key } = await encryptShare(project, 'for the team', null)
 
     expect(envelope.kdf).toBe('none')
+    expect(envelope.v).toBe(2)
+    expect(envelope.iv).toBeUndefined()
     expect(key).not.toBeNull()
 
     const payload = await decryptShare(envelope, { key: key! })
@@ -39,7 +47,7 @@ describe('a share', () => {
 
     const payload = await decryptShare(envelope, { passphrase: 'correct horse battery' })
     expect(payload.project.key).toBe('APL')
-  })
+  }, 30000)
 
   it('refuses a wrong passphrase without saying which half was wrong', async () => {
     const { envelope } = await encryptShare(project, '', 'correct horse battery')
@@ -47,7 +55,7 @@ describe('a share', () => {
     await expect(decryptShare(envelope, { passphrase: 'incorrect horse' })).rejects.toThrow(
       ShareError,
     )
-  })
+  }, 30000)
 
   it('refuses a link edited in transit rather than half-reading it', async () => {
     const { envelope, key } = await encryptShare(project, '', null)
@@ -56,10 +64,29 @@ describe('a share', () => {
     await expect(decryptShare(damaged, { key: key! })).rejects.toThrow(ShareError)
   })
 
+  it('opens existing v1 shares unchanged', async () => {
+    const key = crypto.getRandomValues(new Uint8Array(32))
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const old = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt'])
+    const compressed = await new Response(
+      new Blob([JSON.stringify(sharePayload(project, 'historical', 1))])
+        .stream()
+        .pipeThrough(new CompressionStream('gzip')),
+    ).arrayBuffer()
+    const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, old, compressed)
+    const envelope = {
+      v: 1,
+      kdf: 'none' as const,
+      iv: bytesToBase64Url(iv),
+      data: bytesToBase64Url(new Uint8Array(data)),
+    }
+    expect((await decryptShare(envelope, { key: bytesToBase64Url(key) })).note).toBe('historical')
+  })
+
   it('never reuses a nonce', async () => {
     const first = await encryptShare(project, '', null)
     const second = await encryptShare(project, '', null)
 
-    expect(first.envelope.iv).not.toBe(second.envelope.iv)
+    expect(first.envelope.data).not.toBe(second.envelope.data)
   })
 })

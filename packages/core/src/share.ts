@@ -27,6 +27,7 @@
 import type { Project } from './model/types.ts'
 
 export const SHARE_VERSION = 1
+export const SHARE_ENVELOPE_VERSION = 2
 
 /** How the key was derived. `none` means it is random and travels in the link. */
 export type ShareKdf = 'none' | 'argon2id'
@@ -36,8 +37,8 @@ export type ShareEnvelope = {
   readonly kdf: ShareKdf
   /** Base64url. Present only for a passphrase share. */
   readonly salt?: string
-  /** Base64url nonce. Fresh per share; never derived, never reused. */
-  readonly iv: string
+  /** Historical v1 nonce. v2 stores the nonce inside the PQBox object. */
+  readonly iv?: string
   /** Base64url ciphertext. */
   readonly data: string
 }
@@ -163,11 +164,19 @@ export function decodeEnvelope(encoded: string): ShareEnvelope {
     throw new ShareError('That share link is damaged. It may have been truncated in transit.')
   }
   const record = parsed as Record<string, unknown>
-  if (typeof record?.['iv'] !== 'string' || typeof record['data'] !== 'string') {
+  if (!record || typeof record !== 'object' || typeof record['data'] !== 'string') {
     throw new ShareError('That share link is damaged. It may have been truncated in transit.')
   }
-  if (typeof record['v'] === 'number' && record['v'] > SHARE_VERSION) {
-    throw new ShareError('That share was made by a newer version of Kanbo.')
+  if (record['v'] !== 1 && record['v'] !== SHARE_ENVELOPE_VERSION) {
+    throw new ShareError('That share was made with an unsupported format.')
+  }
+  if (
+    (record['v'] === 1 && typeof record['iv'] !== 'string') ||
+    (record['v'] === SHARE_ENVELOPE_VERSION && record['iv'] !== undefined) ||
+    (record['kdf'] !== 'none' && record['kdf'] !== 'argon2id') ||
+    (record['kdf'] === 'argon2id' && typeof record['salt'] !== 'string')
+  ) {
+    throw new ShareError('That share link is damaged. It may have been truncated in transit.')
   }
   return parsed as ShareEnvelope
 }

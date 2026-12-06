@@ -1,6 +1,7 @@
 import {
   type Project,
   type ShareEnvelope,
+  SHARE_ENVELOPE_VERSION,
   ShareError,
   type SharePayload,
   base64UrlToBytes,
@@ -8,44 +9,23 @@ import {
   parsePayload,
   sharePayload,
 } from '@kanbo/core'
-import { argon2id } from 'hash-wasm'
+import { decrypt, encrypt, generateKey, passwordDeriveKey, passwordGenerateSalt } from 'pqbox'
 
-/**
- * Encrypting a share, with nothing leaving the machine that does it.
- *
- * This file reaches for five things — `crypto.subtle`, `CompressionStream`,
- * `DecompressionStream`, `Blob`, `Response` — and every one of them is a web
- * standard that Node has too. It lived in the browser adapter until a terminal
- * needed it, which was a statement about where it had been written rather than
- * about what it could run on. Nothing here was changed to make it portable; it
- * already was.
- *
- * AES-GCM-256 throughout. Two ways to get the key:
- *
- * **Random key.** Generated here, exported once, and carried in the URL
- * fragment — which browsers never send to the host. GitHub Pages serves the
- * link and cannot read what it unlocks.
- *
- * **Passphrase.** Derived with Argon2id, which is memory-hard: a GPU farm
- * cannot parallelise its way through a weak passphrase the way it can through
- * PBKDF2. The parameters below cost about a quarter-second on a laptop, which
- * is the right trade for something typed once. hash-wasm inlines its module as
- * base64 rather than fetching a `.wasm`, so this works under
- * `connect-src 'none'` — a fetched module would be blocked by our own policy,
- * and the smoke check would catch it. The same property is why it survives
- * being bundled into a single file for npm.
- *
- * Compression comes before encryption, because ciphertext is incompressible by
- * design and a board is mostly repeated field names. It routinely takes a
- * payload from "needs a file" to "fits in a link".
- */
-
-const ARGON2 = {
-  parallelism: 1,
-  iterations: 3,
-  memorySize: 65_536, // 64 MiB
-  hashLength: 32,
-} as const
+/** Version 2: PQBox XChaCha20-Poly1305 with a random key or Argon2id.
+ * The old v1 WebCrypto AES-GCM format remains readable; new shares use v2 only. */
+const ARGON2 = { pCost: 1, tCost: 3, mCost: 65_536, length: 32 } as const
+const LABEL = new TextEncoder().encode('kanbo/v2/share\0')
+function shareAad(kdf: string, salt: Uint8Array) {
+  const field = new TextEncoder().encode(kdf)
+  const out = new Uint8Array(LABEL.length + 4 + field.length + 4 + salt.length)
+  out.set(LABEL)
+  const view = new DataView(out.buffer)
+  view.setUint32(LABEL.length, field.length)
+  out.set(field, LABEL.length + 4)
+  view.setUint32(LABEL.length + 4 + field.length, salt.length)
+  out.set(salt, LABEL.length + 8 + field.length)
+  return out
+}
 
 /** WebCrypto wants an ArrayBuffer-backed view. */
 function buffer(view: Uint8Array): ArrayBuffer {
@@ -63,8 +43,12 @@ async function decompress(bytes: Uint8Array): Promise<string> {
 }
 
 async function keyFromPassphrase(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
-  const raw = await argon2id({ password: passphrase, salt, ...ARGON2, outputType: 'binary' })
-  return crypto.subtle.importKey('raw', buffer(raw), 'AES-GCM', false, ['encrypt', 'decrypt'])
+  const raw = passwordDeriveKey(passphrase, salt, ARGON2)
+  try {
+    return await crypto.subtle.importKey('raw', buffer(raw), 'AES-GCM', false, ['decrypt'])
+  } finally {
+    raw.fill(0)
+  }
 }
 
 export type ShareResult = {
@@ -87,49 +71,24 @@ export async function encryptShare(
 ): Promise<ShareResult> {
   const payload = sharePayload(project, note, Date.now())
   const plaintext = await compress(JSON.stringify(payload))
-  const iv = crypto.getRandomValues(new Uint8Array(12))
-
-  if (passphrase !== null && passphrase !== '') {
-    const salt = crypto.getRandomValues(new Uint8Array(16))
-    const key = await keyFromPassphrase(passphrase, salt)
-    const data = await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: buffer(iv) },
-      key,
-      buffer(plaintext),
-    )
+  const hasPassphrase = passphrase !== null && passphrase !== ''
+  const salt = hasPassphrase ? passwordGenerateSalt() : new Uint8Array()
+  const kdf = hasPassphrase ? 'argon2id' : 'none'
+  const key = hasPassphrase ? passwordDeriveKey(passphrase, salt, ARGON2) : generateKey()
+  try {
+    const data = encrypt(key, plaintext, { aad: shareAad(kdf, salt) })
     return {
       envelope: {
-        v: 1,
-        kdf: 'argon2id',
-        salt: bytesToBase64Url(salt),
-        iv: bytesToBase64Url(iv),
-        data: bytesToBase64Url(new Uint8Array(data)),
+        v: SHARE_ENVELOPE_VERSION,
+        kdf,
+        ...(hasPassphrase ? { salt: bytesToBase64Url(salt) } : {}),
+        data: bytesToBase64Url(data),
       },
-      key: null,
+      key: hasPassphrase ? null : bytesToBase64Url(key),
     }
-  }
-
-  // Extractable, because the whole point is to hand it to someone. Every other
-  // key in Kanbo is not.
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
-    'encrypt',
-    'decrypt',
-  ])
-  const data = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: buffer(iv) },
-    key,
-    buffer(plaintext),
-  )
-  const exported = new Uint8Array(await crypto.subtle.exportKey('raw', key))
-
-  return {
-    envelope: {
-      v: 1,
-      kdf: 'none',
-      iv: bytesToBase64Url(iv),
-      data: bytesToBase64Url(new Uint8Array(data)),
-    },
-    key: bytesToBase64Url(exported),
+  } finally {
+    key.fill(0)
+    plaintext.fill(0)
   }
 }
 
@@ -144,6 +103,38 @@ export async function decryptShare(
   envelope: ShareEnvelope,
   secret: { readonly key: string } | { readonly passphrase: string },
 ): Promise<SharePayload> {
+  if (envelope.v === SHARE_ENVELOPE_VERSION) {
+    let raw: Uint8Array | undefined
+    let plaintext: Uint8Array | undefined
+    try {
+      const salt =
+        envelope.kdf === 'argon2id' && envelope.salt
+          ? base64UrlToBytes(envelope.salt)
+          : new Uint8Array()
+      if ('passphrase' in secret) {
+        if (envelope.kdf !== 'argon2id' || salt.length !== 16)
+          throw new ShareError('This share does not use a passphrase.')
+        raw = passwordDeriveKey(secret.passphrase, salt, ARGON2)
+      } else {
+        if (envelope.kdf !== 'none' || envelope.salt !== undefined)
+          throw new ShareError('This share uses a passphrase.')
+        raw = base64UrlToBytes(secret.key)
+      }
+      plaintext = decrypt(raw, base64UrlToBytes(envelope.data), {
+        aad: shareAad(envelope.kdf, salt),
+      })
+      return parsePayload(await decompress(plaintext))
+    } catch (error) {
+      if (error instanceof ShareError) throw error
+      throw new ShareError('This key or passphrase does not open this share.')
+    } finally {
+      raw?.fill(0)
+      plaintext?.fill(0)
+    }
+  }
+  if (envelope.v !== 1 || typeof envelope.iv !== 'string')
+    throw new ShareError('Unsupported share format.')
+  // Historical v1 AES-GCM links are read-only. Do not reinterpret them as v2.
   const iv = base64UrlToBytes(envelope.iv)
   const data = base64UrlToBytes(envelope.data)
 
@@ -192,6 +183,6 @@ export async function decryptShare(
 /** How long deriving a key takes here — shown before someone waits for it. */
 export async function measureArgonCost(): Promise<number> {
   const started = performance.now()
-  await keyFromPassphrase('benchmark', new Uint8Array(16))
+  passwordDeriveKey('benchmark', new Uint8Array(16), ARGON2).fill(0)
   return Math.round(performance.now() - started)
 }
