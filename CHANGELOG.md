@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.4](https://github.com/maxgfr/kanbo/compare/v0.4.3...v0.4.4) (2026-12-06)
+
+
+### Bug Fixes
+
+* **security:** align application cryptography with PQBox ([#14](https://github.com/maxgfr/kanbo/issues/14)) ([6afb2d2](https://github.com/maxgfr/kanbo/commit/6afb2d2ecae5394232a1ee44cc262702624db857))
+
 ## [0.4.3](https://github.com/maxgfr/kanbo/compare/v0.4.2...v0.4.3) (2026-11-02)
 
 
