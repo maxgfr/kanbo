@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.5](https://github.com/maxgfr/kanbo/compare/v0.4.4...v0.4.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* update shared crypto and LLM dependencies ([a476e08](https://github.com/maxgfr/kanbo/commit/a476e089e9fbcfb30b21662dd8b9e54072acaf89))
+
 ## [0.4.4](https://github.com/maxgfr/kanbo/compare/v0.4.3...v0.4.4) (2026-12-06)
 
 
