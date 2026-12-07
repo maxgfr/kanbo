@@ -13,6 +13,6 @@
   },
   "dependencies": {
     "@kanbo/core": "workspace:*",
-    "pqbox": "^1.2.1"
+    "pqbox": "^1.4.0"
   }
 }

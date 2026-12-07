@@ -63,8 +63,8 @@ importers:
         specifier: workspace:*
         version: link:../crypto
       pqbox:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^1.4.0
+        version: 1.4.0
 
   packages/adapters-web:
     dependencies:
@@ -75,8 +75,8 @@ importers:
         specifier: workspace:*
         version: link:../crypto
       llm-connect:
-        specifier: ^3.0.5
-        version: 3.0.5(react@19.3.1)
+        specifier: ^3.0.7
+        version: 3.0.7(react@19.3.1)
 
   packages/cli:
     dependencies:
@@ -102,8 +102,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       pqbox:
-        specifier: ^1.2.1
-        version: 1.2.1
+        specifier: ^1.4.0
+        version: 1.4.0
 
   packages/mcp:
     dependencies:
@@ -1881,8 +1881,8 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  llm-connect@3.0.5:
-    resolution: {integrity: sha512-y9zeH/peuyXeK5YjUFSqNasZ7/8fsay/qwJj9NlvfbhmdTxpbsYRUl7hNIdPgScTGb1e4oGVrbDXWfIc/GIFzw==}
+  llm-connect@3.0.7:
+    resolution: {integrity: sha512-E+1N1ViUfl+ParH/OPO7+RIgASleHgoXhfSQKudoJIYb1jWFEmPt1ZvZZaiVDcGhiJOBnaHwR6RIpEZ6vajgSA==}
     peerDependencies:
       '@ai-sdk/anthropic': ^4.0.0
       '@ai-sdk/elevenlabs': ^3.0.0
@@ -2322,8 +2322,8 @@ packages:
     resolution: {integrity: sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g==}
     engines: {node: ^10 || ^12 || >=14}
 
-  pqbox@1.2.1:
-    resolution: {integrity: sha512-QoFtmDOL+aheeJvzvRQk8GGzrSyb2tYGH7xFvJLn+dBHYLT1z8cwAHsPKs+FHSNfb19TxTCDJl1tVFUAEdheMg==}
+  pqbox@1.4.0:
+    resolution: {integrity: sha512-pZr3T7Oyx2QMObhbaZX41MGnlS9z9/nj4SEIfsp1sWzd97ML6qBjf3tNhpzuPsj9tkkLUvXvYmEPH7z7d1JYVQ==}
     engines: {node: '>=20'}
 
   prettier@3.9.6:
@@ -4572,10 +4572,10 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  llm-connect@3.0.5(react@19.3.1):
+  llm-connect@3.0.7(react@19.3.1):
     dependencies:
       llm-models: 1.16.5
-      pqbox: 1.2.1
+      pqbox: 1.4.0
     optionalDependencies:
       react: 19.3.1
     transitivePeerDependencies:
@@ -4868,7 +4868,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  pqbox@1.2.1: {}
+  pqbox@1.4.0: {}
 
   prettier@3.9.6: {}
 

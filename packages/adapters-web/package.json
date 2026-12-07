@@ -12,6 +12,6 @@
   "dependencies": {
     "@kanbo/core": "workspace:*",
     "@kanbo/crypto": "workspace:*",
-    "llm-connect": "^3.0.5"
+    "llm-connect": "^3.0.7"
   }
 }
