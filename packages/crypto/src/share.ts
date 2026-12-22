@@ -37,9 +37,29 @@ async function compress(text: string): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
+/**
+ * The most a share may unpack to. Whoever made the share chose its contents,
+ * and gzip shrinks a run of zeros a thousandfold: without a bound, a link of
+ * ordinary length could fill the memory of whoever opens it.
+ */
+export const MAX_BOARD_BYTES = 64 * 1024 * 1024
+
 async function decompress(bytes: Uint8Array): Promise<string> {
   const stream = new Blob([buffer(bytes)]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Response(stream).text()
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let size = 0
+  let text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    size += value.length
+    if (size > MAX_BOARD_BYTES) {
+      await reader.cancel()
+      throw new ShareError('This share is too large to open.')
+    }
+    text += decoder.decode(value, { stream: true })
+  }
 }
 
 async function keyFromPassphrase(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {

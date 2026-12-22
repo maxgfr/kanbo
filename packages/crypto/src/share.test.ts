@@ -2,9 +2,11 @@ import {
   EMPTY_PROJECT,
   type Project,
   ShareError,
+  base64UrlToBytes,
   sharePayload,
   bytesToBase64Url,
 } from '@kanbo/core'
+import { encrypt, generateKey } from 'pqbox'
 
 import { decryptShare, encryptShare } from './share.ts'
 
@@ -82,6 +84,66 @@ describe('a share', () => {
     }
     expect((await decryptShare(envelope, { key: bytesToBase64Url(key) })).note).toBe('historical')
   })
+
+  it('cannot be pushed back to the v1 reader', async () => {
+    const { envelope, key } = await encryptShare(project, '', null)
+    const bytes = base64UrlToBytes(envelope.data)
+    // The version is the one field an attacker can rewrite freely. Every split of
+    // the bytes into a nonce and a body still needs the key to authenticate.
+    for (const at of [6, 18, 30]) {
+      const old = {
+        v: 1,
+        kdf: 'none' as const,
+        iv: bytesToBase64Url(bytes.slice(at, at + 12)),
+        data: bytesToBase64Url(bytes.slice(at + 12)),
+      }
+      await expect(decryptShare(old, { key: key! })).rejects.toThrow(ShareError)
+    }
+  })
+
+  it('refuses every field changed and every part taken from another share', async () => {
+    const one = await encryptShare(project, 'one', 'correct horse battery')
+    const two = await encryptShare(project, 'two', 'correct horse battery')
+    const secret = { passphrase: 'correct horse battery' }
+    for (const forged of [
+      { ...one.envelope, salt: two.envelope.salt! },
+      { ...one.envelope, data: two.envelope.data },
+      { ...one.envelope, kdf: 'none' as const },
+      { ...one.envelope, v: 1 },
+      { ...one.envelope, v: 3 },
+    ]) {
+      await expect(decryptShare(forged, secret)).rejects.toThrow(ShareError)
+    }
+  }, 60000)
+
+  it('refuses a small share that unpacks to something enormous', async () => {
+    const zeros = new Blob(Array.from({ length: 65 }, () => new Uint8Array(1024 * 1024)))
+    const bomb = new Uint8Array(
+      await new Response(zeros.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),
+    )
+    const key = generateKey()
+    const label = new TextEncoder().encode('kanbo/v2/share\0')
+    const aad = new Uint8Array([
+      ...label,
+      0,
+      0,
+      0,
+      4,
+      ...new TextEncoder().encode('none'),
+      0,
+      0,
+      0,
+      0,
+    ])
+    const envelope = {
+      v: 2,
+      kdf: 'none' as const,
+      data: bytesToBase64Url(encrypt(key, bomb, { aad })),
+    }
+    await expect(decryptShare(envelope, { key: bytesToBase64Url(key) })).rejects.toThrow(
+      'too large',
+    )
+  }, 60000)
 
   it('never reuses a nonce', async () => {
     const first = await encryptShare(project, '', null)
