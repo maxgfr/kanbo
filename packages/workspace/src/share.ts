@@ -16,7 +16,7 @@ import type { Workspace } from './session.ts'
 /**
  * A read-only copy of the board, encrypted here and uploaded nowhere.
  *
- * The same AES-GCM-256 the browser uses, from the same module, because
+ * The same encryption the browser uses, from the same module, because
  * `@kanbo/crypto` runs on both. Which matters more than it sounds: a share made
  * at a terminal has to open in a browser, and a second implementation of "how a
  * share is encrypted" would be a second chance to produce something the reader

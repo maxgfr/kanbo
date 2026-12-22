@@ -4,9 +4,8 @@ import type { Storage } from '@kanbo/core'
  * The Storage port over IndexedDB.
  *
  * One object store of opaque byte arrays, keyed by string. The store never
- * learns what it is holding, which is what lets the same interface hold
- * plaintext in local mode and ciphertext once a passphrase is set, with no
- * branch anywhere in the domain.
+ * learns what it is holding. The board is stored in clear; only the forge token
+ * is sealed, by crypto.ts.
  */
 const DATABASE = 'kanbo'
 const STORE = 'vault'

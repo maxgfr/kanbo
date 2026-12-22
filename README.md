@@ -6,7 +6,7 @@ There is no server, no account and no database of ours. Kanbo runs in two modes,
 
 ## Two modes
 
-**Local** — the default. Everything lives encrypted in your browser. The page is served with `connect-src 'none'`, so it _cannot_ make a network request: not to us, not to anyone. Nothing to trust, because nothing is possible.
+**Local** — the default. Everything lives in your browser, in IndexedDB and in clear: like any site's data, it is protected by your device account and nothing more, and other pages of the same origin could read it. The page is served with `connect-src 'none'`, so it _cannot_ make a network request: not to us, not to anyone. Nothing to trust, because nothing is possible.
 
 **Repository** — a git repo becomes the source of truth, which gives you multiple devices and multiple people without a backend. The page may then reach exactly one host: the forge you named. Nothing else. **GitHub and GitLab** are both implemented, including self-hosted instances; they sit behind one interface, so switching changes the connector and nothing else.
 
@@ -57,7 +57,7 @@ A person's **forge handle** is their name as the forge spells it, and it is the 
 
 **Pull requests on the ticket.** A pull request is matched to a card by the item's reference in a branch, title or description, by a closing keyword (`closes #12`), or by a bare issue mention — strongest signal wins, and a pull request that mentions nothing recognisable is left unlinked rather than guessed at. The card shows whether work is merged, open, draft, and what CI says; unknown check status is drawn as unknown, never as passing.
 
-**Encrypted sharing** — hand someone a read-only copy of the board as a link. It is encrypted in the page with AES-GCM-256 and nothing is uploaded: the key travels in the URL fragment, which browsers never send to the host, so whoever serves Kanbo cannot read what the link unlocks. Optionally protect it with a passphrase, derived with Argon2id, and send that by another route. A share cannot be revoked and does not expire — it is a copy, there is nobody to enforce an expiry, and the app says so rather than implying otherwise.
+**Encrypted sharing** — hand someone a read-only copy of the board as a link. It is encrypted in the page with XChaCha20-Poly1305 (see [CRYPTO.md](CRYPTO.md)) and nothing is uploaded: the key travels in the URL fragment, which browsers never send to the host, so whoever serves Kanbo cannot read what the link unlocks. Optionally protect it with a passphrase, derived with Argon2id, and send that by another route. A share cannot be revoked and does not expire — it is a copy, there is nobody to enforce an expiry, and the app says so rather than implying otherwise.
 
 **Markdown** descriptions, so issue bodies round-trip exactly. Rendered as elements from a tree of values — there is no `dangerouslySetInnerHTML` anywhere in Kanbo, and no sanitiser to get wrong.
 
