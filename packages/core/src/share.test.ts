@@ -59,6 +59,24 @@ describe('sharePayload', () => {
     expect(payload.note).toBe('have a look')
   })
 
+  it('leaves out what was said about archived work, along with the work', () => {
+    const say = (lamport: number, itemId: string, body: string) =>
+      op('a', lamport, {
+        kind: 'comment.upsert',
+        comment: { id: body, itemId, authorId: null, body, createdAt: 1000, editedAt: null },
+      })
+    const discussed = reduceOperations([
+      ...statusOperations(),
+      op('a', 10, { kind: 'item.create', item: anItem('1') }),
+      op('a', 11, { kind: 'item.create', item: anItem('2') }),
+      say(12, '1', 'about the visible card'),
+      say(13, '2', 'about the archived card'),
+      op('a', 14, { kind: 'item.set', itemId: '2', patch: { archived: true } }),
+    ])
+    const shared = sharePayload(discussed, '', 5000).project
+    expect(shared.comments.map((comment) => comment.body)).toEqual(['about the visible card'])
+  })
+
   it('carries no operation log, so a share is not a history', () => {
     const payload = sharePayload(project, '', 5000)
     expect(JSON.stringify(payload)).not.toContain('lamport')

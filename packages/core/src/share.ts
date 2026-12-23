@@ -113,15 +113,22 @@ export function base64UrlToBytes(encoded: string): Uint8Array {
 /**
  * What actually gets encrypted.
  *
- * Archived items are dropped and the operation log is absent by construction:
- * a share is a picture of the board, not its history.
+ * Archived items are dropped, with what was said about them, and the operation
+ * log is absent by construction: a share is a picture of the board, not its
+ * history.
  */
 export function sharePayload(project: Project, note: string, now: number): SharePayload {
+  const items = project.items.filter((item) => !item.archived)
+  const shown = new Set(items.map((item) => item.id))
   return {
     v: SHARE_VERSION,
     sharedAt: now,
     note,
-    project: { ...project, items: project.items.filter((item) => !item.archived) },
+    project: {
+      ...project,
+      items,
+      comments: project.comments.filter((comment) => shown.has(comment.itemId)),
+    },
   }
 }
 
