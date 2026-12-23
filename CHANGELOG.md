@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.7](https://github.com/maxgfr/kanbo/compare/v0.4.6...v0.4.7) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update pqbox to 1.4.2 ([6c10496](https://github.com/maxgfr/kanbo/commit/6c1049683e7c3e691db1274d4ac4cf28aace22ed))
+
 ## [0.4.6](https://github.com/maxgfr/kanbo/compare/v0.4.5...v0.4.6) (2026-12-22)
 
 
