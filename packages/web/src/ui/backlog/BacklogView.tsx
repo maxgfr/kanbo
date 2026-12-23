@@ -15,7 +15,14 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { type Item, type Project, byOrder, itemById, keyBetween, statusById } from '@kanbo/core'
+import {
+  type Item,
+  type Project,
+  byOrder,
+  itemById,
+  operationsForBacklogDrop,
+  statusById,
+} from '@kanbo/core'
 import { useMemo, useState } from 'react'
 
 import { useDispatch } from '../../state/useStore.ts'
@@ -164,18 +171,7 @@ export function BacklogView({
     const to = items.findIndex((item) => item.id === over.id)
     if (from === -1 || to === -1) return
 
-    // Neighbours are read from the list with the dragged row removed, so moving
-    // down does not compute a position against the row's own old place.
-    const without = items.filter((item) => item.id !== active.id)
-    const before = to > 0 ? (without[to - 1]?.order ?? null) : null
-    const after = without[to]?.order ?? null
-
-    await dispatch({
-      kind: 'item.move',
-      itemId: String(active.id),
-      statusId: itemById(project, String(active.id))?.statusId ?? '',
-      order: keyBetween(before, after),
-    })
+    await dispatch(...operationsForBacklogDrop(project, String(active.id), to))
   }
 
   if (items.length === 0) {
