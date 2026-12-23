@@ -43,13 +43,19 @@ describe('policyFor', () => {
     }
   })
 
-  it('never allows eval, plugins, framing or form submission', () => {
+  it('never allows eval, plugins, frames in the page or form submission', () => {
     for (const mode of ['local', 'connected'] as const) {
       const policy = policyFor(mode)
       expect(policy).not.toContain("'unsafe-eval'")
       expect(policy).toContain("object-src 'none'")
-      expect(policy).toContain("frame-ancestors 'none'")
+      expect(policy).toContain("frame-src 'none'")
       expect(policy).toContain("form-action 'none'")
+    }
+  })
+
+  it('promises nothing that a browser ignores in a meta element', () => {
+    for (const mode of ['local', 'connected'] as const) {
+      expect(policyFor(mode)).not.toMatch(/frame-ancestors|report-uri|sandbox/)
     }
   })
 

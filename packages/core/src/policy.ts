@@ -59,6 +59,10 @@ export const CONNECTED_CONNECT = 'connect-src https:'
  * `style-src` carries `'unsafe-inline'` because drag-and-drop writes transforms
  * to `style` on every animation frame. That is a real concession, and it is the
  * reason `script-src` is kept free of any equivalent escape hatch.
+ *
+ * Nothing here stops another site from showing Kanbo in a frame. Browsers ignore
+ * `frame-ancestors` in a `<meta>`, with a line in the console, and GitHub Pages
+ * cannot send it as a header.
  */
 export const SHARED_DIRECTIVES: readonly string[] = [
   "default-src 'self'",
@@ -72,7 +76,6 @@ export const SHARED_DIRECTIVES: readonly string[] = [
   "base-uri 'self'",
   "form-action 'none'",
   "frame-src 'none'",
-  "frame-ancestors 'none'",
 ]
 
 /** The policy baked into a document at build time. */
