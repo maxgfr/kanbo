@@ -1211,13 +1211,14 @@ export const COMMANDS: Record<string, Command> = {
     summary: 'pull, merge and push through the repository',
     async run(context) {
       const { result } = await syncNow(context.workspace)
-      emit(context, result, () =>
+      emit(context, result, () => {
         context.out(
           result.added === 0
             ? `Already up to date: ${result.total} operations.`
             : `Merged ${result.added} operation(s) from the repository; ${result.total} in total.`,
-        ),
-      )
+        )
+        if (result.notice !== null) context.out(result.notice)
+      })
     },
   },
 

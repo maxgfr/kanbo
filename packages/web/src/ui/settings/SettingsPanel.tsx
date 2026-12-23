@@ -457,7 +457,13 @@ function RepositorySection({
           {state.reason}
         </p>
       )}
-      {state.kind === 'idle' && state.at !== null && (
+      {state.kind === 'idle' && state.notice !== undefined && (
+        <p role="alert" className="kb-row" style={{ color: 'var(--signal-delayed)', margin: 0 }}>
+          <Icon name="warning" size={14} />
+          <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{state.notice}</span>
+        </p>
+      )}
+      {state.kind === 'idle' && state.at !== null && state.notice === undefined && (
         <p className="kb-row" style={{ color: 'var(--signal-departed)', margin: 0 }}>
           <Icon name="check" size={14} />
           Synced.

@@ -566,20 +566,21 @@ function SyncButton({ onSynced }: { readonly onSynced: () => void }) {
   const [state, setState] = useState<SyncState>({ kind: 'idle', at: null })
   if (readSyncSettings().mode !== 'connected') return null
 
-  const failed = state.kind === 'failed' || state.kind === 'unconfigured'
+  const problem =
+    state.kind === 'failed'
+      ? state.message
+      : state.kind === 'unconfigured'
+        ? state.reason
+        : state.kind === 'idle'
+          ? state.notice
+          : undefined
 
   return (
     <Button
-      icon={failed ? 'warning' : 'sync'}
+      icon={problem === undefined ? 'sync' : 'warning'}
       disabled={state.kind === 'syncing'}
-      title={
-        failed
-          ? state.kind === 'failed'
-            ? state.message
-            : state.reason
-          : 'Pull everyone\u2019s work, then push yours'
-      }
-      style={failed ? { color: 'var(--signal-delayed)' } : undefined}
+      title={problem ?? 'Pull everyone\u2019s work, then push yours'}
+      style={problem === undefined ? undefined : { color: 'var(--signal-delayed)' }}
       onClick={() => {
         setState({ kind: 'syncing' })
         void runSync(store)

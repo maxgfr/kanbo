@@ -8,6 +8,7 @@ import {
   parseGitLabProject,
   parseRepository,
   synchronise,
+  unreadNotice,
 } from '@kanbo/core'
 
 import { readSyncSettings } from '../boot/syncSettings.ts'
@@ -17,7 +18,8 @@ import type { Store } from './store.ts'
 export type SyncState =
   | { readonly kind: 'off' }
   | { readonly kind: 'unconfigured'; readonly reason: string }
-  | { readonly kind: 'idle'; readonly at: number | null }
+  /** `notice` is set when the sync worked and still left something behind. */
+  | { readonly kind: 'idle'; readonly at: number | null; readonly notice?: string }
   | { readonly kind: 'syncing' }
   | { readonly kind: 'failed'; readonly message: string }
 
@@ -106,7 +108,8 @@ export async function runSync(store: Store): Promise<SyncState> {
     await store.flush()
     const result = await synchronise(built.provider, store.device, store.getLog())
     await store.absorb(result.log)
-    return { kind: 'idle', at: Date.now() }
+    const notice = unreadNotice(result.unread)
+    return { kind: 'idle', at: Date.now(), ...(notice === null ? {} : { notice }) }
   } catch (error) {
     return { kind: 'failed', message: describe(error) }
   }

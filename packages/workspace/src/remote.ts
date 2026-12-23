@@ -20,6 +20,7 @@ import {
   gitLabProvider,
   synchronise,
   typeFromLabels,
+  unreadNotice,
   withChecks,
 } from '@kanbo/core'
 import { nodeHttp, readToken, storeToken } from '@kanbo/adapters-node'
@@ -162,14 +163,18 @@ async function connect(workspace: Workspace): Promise<Connection> {
 
 export async function syncNow(
   workspace: Workspace,
-): Promise<Outcome<{ added: number; total: number }>> {
+): Promise<Outcome<{ added: number; total: number; notice: string | null }>> {
   const { provider } = await connect(workspace)
   const result = await synchronise(provider, workspace.device, workspace.log)
   const after = await replaceLog(workspace, result.log)
 
   return {
     workspace: after,
-    result: { added: result.log.length - workspace.log.length, total: result.log.length },
+    result: {
+      added: result.log.length - workspace.log.length,
+      total: result.log.length,
+      notice: unreadNotice(result.unread),
+    },
   }
 }
 

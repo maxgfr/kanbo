@@ -48,8 +48,15 @@ export type Snapshot = {
   readonly project: Project
 }
 
+/** Lines of one file of the repository that hold no operation we can read. */
+export type Unread = {
+  readonly path: string
+  readonly lines: readonly string[]
+}
+
 export type PullResult = {
   readonly operations: readonly Operation[]
+  readonly unread: readonly Unread[]
   readonly snapshot: Snapshot | null
   readonly manifest: Manifest | null
 }
@@ -62,25 +69,49 @@ export function serialiseLog(operations: readonly Operation[]): string {
 }
 
 /**
- * Parse a log file, skipping lines we cannot read.
+ * Read a log file, setting aside the lines we cannot read.
  *
  * A single corrupt line — a half-written push, a bad merge someone resolved by
- * hand — must not cost the whole file. Losing one operation is recoverable;
- * refusing to load the project is not.
+ * hand — must not cost the whole file. Doing without one operation is
+ * recoverable; refusing to load the project is not. The line itself is kept,
+ * word for word: it may be repaired by hand, or by a version that knows better.
  */
-export function parseLog(content: string): readonly Operation[] {
+export function readLog(content: string): {
+  readonly operations: readonly Operation[]
+  readonly unread: readonly string[]
+} {
   const operations: Operation[] = []
+  const unread: string[] = []
   for (const line of content.split('\n')) {
-    const trimmed = line.trim()
-    if (trimmed === '') continue
-    try {
-      const parsed: unknown = JSON.parse(trimmed)
-      if (isOperation(parsed)) operations.push(parsed)
-    } catch {
-      // Skipped deliberately; see above.
-    }
+    if (line.trim() === '') continue
+    const parsed = parseLine(line)
+    if (isOperation(parsed)) operations.push(parsed)
+    else unread.push(line)
   }
-  return operations
+  return { operations, unread }
+}
+
+export function parseLog(content: string): readonly Operation[] {
+  return readLog(content).operations
+}
+
+function parseLine(line: string): unknown {
+  try {
+    return JSON.parse(line)
+  } catch {
+    return undefined
+  }
+}
+
+/** The damaged lines that are the only trace of what they held. */
+function withoutCopy(lines: readonly string[], log: readonly Operation[]): readonly string[] {
+  if (lines.length === 0) return lines
+  const readable = new Set<unknown>(log.map((operation) => operation.id))
+  return lines.filter((line) => {
+    const parsed = parseLine(line)
+    if (typeof parsed !== 'object' || parsed === null || !('id' in parsed)) return true
+    return !readable.has(parsed.id)
+  })
 }
 
 export function parseManifest(content: string): Manifest | null {
@@ -120,11 +151,13 @@ export async function pull(provider: GitProvider): Promise<PullResult> {
     paths.filter((path) => path.endsWith('.ndjson')).map((path) => provider.readFile(path)),
   )
 
-  const operations = mergeLogs(
-    ...files
-      .filter((file): file is NonNullable<typeof file> => file !== null)
-      .map((file) => parseLog(file.content)),
-  )
+  const logs = files
+    .filter((file): file is NonNullable<typeof file> => file !== null)
+    .map((file) => ({ path: file.path, ...readLog(file.content) }))
+  const operations = mergeLogs(...logs.map((log) => log.operations))
+  const unread = logs
+    .map(({ path, unread: lines }) => ({ path, lines }))
+    .filter(({ lines }) => lines.length > 0)
 
   const snapshotFile = await provider.readFile(SNAPSHOT_PATH)
   let snapshot: Snapshot | null = null
@@ -140,7 +173,7 @@ export async function pull(provider: GitProvider): Promise<PullResult> {
     }
   }
 
-  return { operations, snapshot, manifest }
+  return { operations, unread, snapshot, manifest }
 }
 
 /**
@@ -150,7 +183,7 @@ export async function pull(provider: GitProvider): Promise<PullResult> {
  * already folded in, and replaying a create over a snapshot that has since
  * seen the item deleted would resurrect it.
  */
-export function projectFrom(result: PullResult): Project {
+export function projectFrom(result: Omit<PullResult, 'unread'>): Project {
   if (!result.snapshot) return reduceOperations(result.operations)
   const after = result.operations.filter(
     (operation) => operation.lamport > result.snapshot!.watermark,
@@ -170,6 +203,9 @@ export type PushResult = {
  * The read-merge-write is not belt and braces: the same person in two tabs is
  * one device, and each tab holds part of the history. Merging before writing is
  * what stops the second tab from truncating the first tab's work.
+ *
+ * Lines nobody can read are written back as they were. Leaving them out would
+ * turn a damaged change into a lost one, and nobody would ever know.
  */
 export async function push(
   provider: GitProvider,
@@ -181,18 +217,19 @@ export async function push(
   const path = opsPathFor(deviceId)
 
   const existing = await provider.readFile(path)
-  const merged = existing ? mergeLogs(parseLog(existing.content), mine) : mine
+  const there = readLog(existing?.content ?? '')
+  const merged = mergeLogs(there.operations, mine)
 
   // Nothing new: writing anyway would add an empty commit to the history for
   // every poll, which makes the repository useless to read.
-  if (existing && merged.length === parseLog(existing.content).length) {
+  if (existing && merged.length === there.operations.length) {
     return { pushed: 0, log: merged }
   }
 
   try {
     await provider.writeFile({
       path,
-      content: serialiseLog(merged),
+      content: [serialiseLog(merged), ...withoutCopy(there.unread, merged)].join('\n'),
       ...(existing ? { sha: existing.sha } : {}),
       message: `kanbo: ${merged.length} operations from ${deviceId.slice(0, 8)}`,
     })
@@ -205,7 +242,7 @@ export async function push(
     throw error
   }
 
-  return { pushed: merged.length - (existing ? parseLog(existing.content).length : 0), log: merged }
+  return { pushed: merged.length - there.operations.length, log: merged }
 }
 
 /** Record which devices exist, so a fresh clone knows where to look. */
@@ -236,6 +273,20 @@ export async function writeManifest(
 }
 
 /**
+ * What to say after a sync that could not read everything, or null.
+ *
+ * "Synced" would be untrue: someone's change is in the repository and not on
+ * this board. The files are named because repairing them is done by hand.
+ */
+export function unreadNotice(unread: readonly Unread[]): string | null {
+  const count = unread.reduce((total, file) => total + file.lines.length, 0)
+  if (count === 0) return null
+  const changes = count === 1 ? '1 damaged change' : `${count} damaged changes`
+  const files = unread.map((file) => file.path).join(', ')
+  return `Synced, except ${changes} that could not be read, left as found in ${files}.`
+}
+
+/**
  * A full cycle: read what everyone has, hand it back merged with ours, write
  * ours. Pull before push, so a push never overwrites work it has not seen.
  */
@@ -243,7 +294,12 @@ export async function synchronise(
   provider: GitProvider,
   deviceId: string,
   localLog: readonly Operation[],
-): Promise<{ readonly log: readonly Operation[]; readonly project: Project }> {
+): Promise<{
+  readonly log: readonly Operation[]
+  readonly project: Project
+  /** History the repository holds and nobody here could read. */
+  readonly unread: readonly Unread[]
+}> {
   const remote = await pull(provider)
   const merged = mergeLogs(remote.operations, localLog)
 
@@ -252,5 +308,8 @@ export async function synchronise(
   return {
     log: merged,
     project: projectFrom({ ...remote, operations: merged }),
+    unread: remote.unread
+      .map(({ path, lines }) => ({ path, lines: withoutCopy(lines, merged) }))
+      .filter(({ lines }) => lines.length > 0),
   }
 }

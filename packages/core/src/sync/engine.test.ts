@@ -17,6 +17,7 @@ import {
   push,
   serialiseLog,
   synchronise,
+  unreadNotice,
   writeManifest,
 } from './engine.ts'
 
@@ -266,6 +267,55 @@ describe('writeManifest', () => {
     const sha = files.get('.kanbo/manifest.json')!.sha
     await writeManifest(provider, 'p', ['device-a'], 0)
     expect(files.get('.kanbo/manifest.json')!.sha).toBe(sha)
+  })
+})
+
+describe('a damaged line in the repository', () => {
+  const mine = opsPathFor('device-a')
+  const kept = op('device-a', 1, { kind: 'item.create', item: anItem('1') })
+  const damaged = JSON.stringify({
+    ...op('device-a', 2, { kind: 'item.create', item: anItem('2') }),
+    item: { id: '2', title: 'Only ever written here' },
+  })
+  const next = op('device-a', 3, { kind: 'item.create', item: anItem('3') })
+
+  it('is still there, word for word, after the file is written again', async () => {
+    const { provider, files } = fakeRepo({ [mine]: `${JSON.stringify(kept)}\n${damaged}` })
+    await synchronise(provider, 'device-a', [kept, next])
+
+    const lines = files.get(mine)!.content.split('\n')
+    expect(lines).toContain(damaged)
+    expect(lines).toHaveLength(3)
+  })
+
+  it('is reported, whoever wrote it, rather than called synced', async () => {
+    const theirs = opsPathFor('device-b')
+    const { provider } = fakeRepo({ [mine]: damaged, [theirs]: '{"id":"b-1","kind"' })
+    const { unread } = await synchronise(provider, 'device-a', [kept])
+
+    expect(unread).toEqual([
+      { path: mine, lines: [damaged] },
+      { path: theirs, lines: ['{"id":"b-1","kind"'] },
+    ])
+    expect(unreadNotice(unread)).toMatch(/2 damaged changes.*device-a.*device-b/)
+  })
+
+  it('gives way to a sound copy of the same change', async () => {
+    const sound = op('device-a', 2, { kind: 'item.create', item: anItem('2') })
+    const { provider, files } = fakeRepo({ [mine]: damaged })
+    const { unread } = await synchronise(provider, 'device-a', [kept, sound])
+
+    expect(files.get(mine)!.content).toBe(serialiseLog([kept, sound]))
+    expect(unread).toEqual([])
+    expect(unreadNotice(unread)).toBeNull()
+  })
+
+  it('does not make every later sync write the file again', async () => {
+    const { provider, files } = fakeRepo({ [mine]: damaged })
+    await synchronise(provider, 'device-a', [kept])
+    const { sha } = files.get(mine)!
+    await synchronise(provider, 'device-a', [kept])
+    expect(files.get(mine)!.sha).toBe(sha)
   })
 })
 
