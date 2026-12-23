@@ -80,11 +80,14 @@ describe('a damaged export', () => {
     ],
     [
       'a project change that replaces every card',
-      op('a', 12, { kind: 'project.set', patch: { name: 'New', ...{ items: [] } } }),
+      { ...op('a', 12, { kind: 'project.set', patch: {} }), patch: { name: 'New', items: [] } },
     ],
     [
       'a card change that replaces its links',
-      op('a', 12, { kind: 'item.set', itemId: '1', patch: { title: 'New', ...{ links: null } } }),
+      {
+        ...op('a', 12, { kind: 'item.set', itemId: '1', patch: {} }),
+        patch: { title: 'New', links: null },
+      },
     ],
     ['a column without a place', { ...log[0], status: { id: 's', name: 'S' } }],
   ])('is refused as a whole for %s', (_, damaged) => {
@@ -96,7 +99,8 @@ describe('a damaged export', () => {
   })
 
   it('is not one that holds a setting this version does not know', () => {
-    const newer = op('a', 12, { kind: 'project.set', patch: { name: 'N', ...{ icon: 'x' } } })
+    const renamed = op('a', 12, { kind: 'project.set', patch: {} })
+    const newer = { ...renamed, patch: { name: 'N', icon: 'x' } }
     expect(importJson(file(...log, newer))).toHaveLength(log.length + 1)
   })
 

@@ -116,16 +116,10 @@ function makeRoom<T extends Placed>(
 ): { readonly order: string; readonly rekeyed: readonly { of: T; order: string }[] } {
   const clamped = Math.max(0, Math.min(index, others.length))
   const before = clamped > 0 ? (others[clamped - 1]?.order ?? null) : null
+  const tied = others.slice(clamped).filter((other) => other.order === before)
+  const after = others[clamped + tied.length]?.order ?? null
 
-  let end = clamped
-  while (before !== null && others[end]?.order === before) end++
-  const tied = others.slice(clamped, end)
-
-  const [order = FIRST_KEY, ...rest] = keysBetween(
-    before,
-    others[end]?.order ?? null,
-    tied.length + 1,
-  )
+  const [order = FIRST_KEY, ...rest] = keysBetween(before, after, tied.length + 1)
   return { order, rekeyed: tied.map((of, at) => ({ of, order: rest[at] ?? of.order })) }
 }
 
