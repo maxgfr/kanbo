@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.8](https://github.com/maxgfr/kanbo/compare/v0.4.7...v0.4.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** update hono and semver ([9a628fe](https://github.com/maxgfr/kanbo/commit/9a628fe889d5581d06f7e68c5c3ec7808dfce920))
+
 ## [0.4.7](https://github.com/maxgfr/kanbo/compare/v0.4.6...v0.4.7) (2026-12-23)
 
 
