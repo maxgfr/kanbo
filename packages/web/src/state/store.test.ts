@@ -1,5 +1,5 @@
 import { historyOf, newItem } from '@kanbo/core'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { Store } from './store.ts'
 import { fakePorts } from './testing.tsx'
@@ -255,5 +255,178 @@ describe('deferring the write', () => {
     ])
 
     expect(writes()).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * Two tabs hold the same log and each writes the whole of it, so whichever
+ * writes last must bring the other's work along instead of replacing it.
+ */
+describe('two tabs on one board', () => {
+  async function twoTabs() {
+    const ports = tickingPorts()
+    const first = new Store(ports, 'device-a')
+    await first.load()
+    const shared = newItem(first.getProject(), ports, { title: 'Shared' })
+    await first.dispatch({ kind: 'item.create', item: shared })
+    await first.flush()
+
+    const second = new Store(ports, 'device-a')
+    await second.load()
+    return { ports, first, second, shared }
+  }
+
+  const add = (store: Store, ports: ReturnType<typeof tickingPorts>, title: string) =>
+    store.dispatch({ kind: 'item.create', item: newItem(store.getProject(), ports, { title }) })
+
+  async function storedTitles(ports: ReturnType<typeof tickingPorts>) {
+    const fresh = new Store(ports, 'device-a')
+    await fresh.load()
+    return fresh
+      .getProject()
+      .items.map((item) => item.title)
+      .toSorted()
+  }
+
+  it('keeps the cards added in both of them', async () => {
+    const { ports, first, second } = await twoTabs()
+    await add(first, ports, 'From the first')
+    await first.flush()
+    await add(second, ports, 'From the second')
+    await second.flush()
+
+    expect(await storedTitles(ports)).toEqual(['From the first', 'From the second', 'Shared'])
+  })
+
+  it('shows in one tab what the other had stored', async () => {
+    const { ports, first, second } = await twoTabs()
+    await add(first, ports, 'From the first')
+    await first.flush()
+    await add(second, ports, 'From the second')
+    await second.flush()
+
+    expect(second.getProject().items).toHaveLength(3)
+  })
+
+  it('does not bring back the keystrokes that were folded into one edit', async () => {
+    const { ports, first, second, shared } = await twoTabs()
+    await second.dispatch({ kind: 'item.set', itemId: shared.id, patch: { title: 'S' } })
+    await second.flush()
+    await second.dispatch({ kind: 'item.set', itemId: shared.id, patch: { title: 'Sh' } })
+    await add(first, ports, 'From the first')
+    await first.flush()
+    await second.flush()
+
+    const edits = second.getLog().filter((operation) => operation.kind === 'item.set')
+    expect(edits).toHaveLength(1)
+    expect(await storedTitles(ports)).toEqual(['From the first', 'Sh'])
+  })
+
+  it('does not write over a log it cannot read', async () => {
+    const { ports, second } = await twoTabs()
+    const damaged = new TextEncoder().encode('[{"id":')
+    await ports.storage.set('log', damaged)
+    await add(second, ports, 'From the second')
+    await second.flush()
+
+    expect(await ports.storage.get('log')).toEqual(damaged)
+    expect(second.getFailure()).not.toBeNull()
+  })
+
+  it('does not bring back a project that was erased in the other one', async () => {
+    const { ports, second } = await twoTabs()
+    await ports.storage.clear()
+    await add(second, ports, 'From the second')
+    await second.flush()
+
+    expect(await ports.storage.get('log')).toBeNull()
+    expect(second.getFailure()?.message).toMatch(/erased in another tab/)
+  })
+})
+
+describe('a stored log that is not a list of operations', () => {
+  it('refuses to open rather than start an empty board over it', async () => {
+    const ports = tickingPorts()
+    await ports.storage.set('log', new TextEncoder().encode('{"operations":[]}'))
+    await expect(new Store(ports, 'device-a').load()).rejects.toThrow(/could not be read/)
+  })
+})
+
+describe('knowing whether a reload would lose something', () => {
+  it('is true from the edit until the write has landed', async () => {
+    const ports = tickingPorts()
+    const store = new Store(ports, 'device-a')
+    await store.load()
+    expect(store.isUnsaved()).toBe(false)
+
+    const item = newItem(store.getProject(), ports, { title: 'Ship' })
+    await store.dispatch({ kind: 'item.create', item })
+    expect(store.isUnsaved()).toBe(true)
+
+    await store.flush()
+    expect(store.isUnsaved()).toBe(false)
+  })
+
+  it('waits for a write that is already under way', async () => {
+    let landed = false
+    let land = () => {}
+    const ports = tickingPorts()
+    const store = new Store(
+      {
+        ...ports,
+        storage: {
+          ...ports.storage,
+          set: () =>
+            new Promise<void>((resolve) => {
+              land = () => {
+                landed = true
+                resolve()
+              }
+            }),
+        },
+      },
+      'device-a',
+    )
+    await store.load()
+    const item = newItem(store.getProject(), ports, { title: 'Ship' })
+    await store.dispatch({ kind: 'item.create', item })
+
+    void store.flush()
+    setTimeout(() => land(), 20)
+    await store.flush()
+    expect(landed).toBe(true)
+  })
+
+  it('tries again by itself after a write that did not land', async () => {
+    vi.useFakeTimers()
+    try {
+      let refuse = true
+      const ports = tickingPorts()
+      const store = new Store(
+        {
+          ...ports,
+          storage: {
+            ...ports.storage,
+            async set(key: string, value: Uint8Array) {
+              if (refuse) throw new Error('The database is full.')
+              await ports.storage.set(key, value)
+            },
+          },
+        },
+        'device-a',
+      )
+      await store.load()
+      const item = newItem(store.getProject(), ports, { title: 'Ship' })
+      await store.dispatch({ kind: 'item.create', item })
+      await store.flush()
+      expect(store.getFailure()).not.toBeNull()
+
+      refuse = false
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(store.getFailure()).toBeNull()
+      expect(await ports.storage.get('log')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

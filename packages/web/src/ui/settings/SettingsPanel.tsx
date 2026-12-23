@@ -11,6 +11,7 @@ import { usePorts, useProject } from '../../state/useStore.ts'
 import { type SyncSettings, readSyncSettings, writeSyncSettings } from '../../boot/syncSettings.ts'
 import { probe } from '../../net/transport.ts'
 import { Button } from '../design/Button.tsx'
+import { download } from '../design/download.ts'
 import { Icon } from '../design/Icon.tsx'
 import { useDialog } from '../design/useDialog.ts'
 import { setTheme, type Theme, currentTheme } from '../theme.ts'
@@ -285,7 +286,7 @@ export function SettingsPanel({ onClose, announceMode = false }: SettingsPanelPr
                 <Button
                   variant="danger"
                   icon="trash"
-                  onClick={() => void wipeEverything().then(() => window.location.reload())}
+                  onClick={() => void store.wipe(wipeEverything).finally(() => window.location.reload())}
                 >
                   Erase permanently
                 </Button>
@@ -500,30 +501,6 @@ function RepositorySection({
       </p>
     </section>
   )
-}
-
-/**
- * Hand a file to the browser without a round trip through any server.
- *
- * The anchor is put in the document and the URL is revoked a tick later rather
- * than on the next line. Revoking in the same tick as the click races the
- * browser's own start of the download, and the browsers that lose that race
- * lose it silently — on the one screen where a missing export is what stands
- * between someone and erasing everything.
- */
-function download(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.rel = 'noopener'
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  setTimeout(() => {
-    link.remove()
-    URL.revokeObjectURL(url)
-  }, 0)
 }
 
 /**

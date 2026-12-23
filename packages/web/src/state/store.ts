@@ -9,7 +9,14 @@ import {
   operationBuilder,
   reduceOperations,
 } from '@kanbo/core'
-import { browserClock, browserRandom, browserStorage, deviceId } from '@kanbo/adapters-web'
+import {
+  type Tabs,
+  browserClock,
+  browserRandom,
+  browserStorage,
+  browserTabs,
+  deviceId,
+} from '@kanbo/adapters-web'
 
 const LOG_KEY = 'log'
 
@@ -21,6 +28,30 @@ const LOG_KEY = 'log'
  * than thirty.
  */
 const WRITE_AFTER = 400
+
+/** How long a write that did not land waits before it is tried again. */
+const RETRY_AFTER = 5_000
+
+const UNREADABLE = 'The stored project could not be read.'
+const ERASED = 'The project was erased in another tab, so nothing here is being saved any more.'
+
+function parseLog(stored: Uint8Array): readonly Operation[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(stored))
+  } catch {
+    throw new Error(UNREADABLE)
+  }
+  if (!Array.isArray(parsed)) throw new Error(UNREADABLE)
+  return parsed as readonly Operation[]
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, at) => byte === b[at])
+}
+
+/** A store nobody shares: a test, or a browser that lets no tab speak to another. */
+const ALONE: Tabs = { announce: () => {}, listen: () => {} }
 
 /**
  * The whole application state, and the one place operations are written.
@@ -44,13 +75,30 @@ export class Store {
    */
   private supersedable: Operation | null = null
 
+  /** Operations folded into a later one here, which the stored log may still hold. */
+  private readonly folded = new Set<string>()
+  /** The stored bytes whose every operation is already in `log`. */
+  private seen: Uint8Array | null = null
+  /** The log as it was last written: the very object, so that comparing is free. */
+  private saved: readonly Operation[] = this.log
+  /** The write under way. Each one waits for the one before it. */
+  private writing: Promise<void> = Promise.resolve()
+  /** Set once the stored project has been erased: nothing may bring it back. */
+  private abandoned = false
+
   private readonly ports: Ports
   /** This device's identity — the name of the file it owns in a repository. */
   readonly device: string
+  private readonly tabs: Tabs
 
-  constructor(ports: Ports, device: string) {
+  constructor(ports: Ports, device: string, tabs: Tabs = ALONE) {
     this.ports = ports
     this.device = device
+    this.tabs = tabs
+    tabs.listen((message) => {
+      if (message === 'erased') this.erasedElsewhere()
+      else void this.refresh()
+    })
   }
 
   /** Exposed so the sync layer can hold the encrypted access token. */
@@ -95,18 +143,16 @@ export class Store {
    */
   getFailure = (): Error | null => this.failure
 
+  /** Is there work on screen that a reload would lose? */
+  isUnsaved = (): boolean => !this.abandoned && this.saved !== this.log
+
   async load(): Promise<void> {
     const stored = await this.ports.storage.get(LOG_KEY)
-    if (stored) {
-      try {
-        const parsed: unknown = JSON.parse(new TextDecoder().decode(stored))
-        if (Array.isArray(parsed)) this.log = parsed as readonly Operation[]
-      } catch {
-        // A log we cannot parse is a log we must not overwrite. Starting empty
-        // would silently destroy it on the next write, so refuse instead.
-        throw new Error('The stored project could not be read. Export it before continuing.')
-      }
-    }
+    // A log we cannot parse is a log we must not overwrite. Starting empty
+    // would silently destroy it on the next write, so this refuses instead.
+    if (stored) this.log = parseLog(stored)
+    this.seen = stored
+    this.saved = this.log
     this.snapshot = reduceOperations(this.log)
     this.ready = true
     this.emit()
@@ -130,6 +176,9 @@ export class Store {
     // nobody can read, a log that only grows, and a fold over all of it on
     // every keypress.
     const appended = appendLocal(this.log, fresh, { supersedable: this.supersedable })
+    if (this.supersedable && appended.log.length === this.log.length) {
+      this.folded.add(this.supersedable.id)
+    }
     this.log = appended.log
     this.supersedable = appended.supersedable
     this.snapshot = reduceOperations(this.log)
@@ -176,20 +225,90 @@ export class Store {
    */
   private pending: ReturnType<typeof setTimeout> | undefined
 
-  private schedulePersist(): void {
-    if (this.pending !== undefined) return
+  private schedulePersist(after = WRITE_AFTER): void {
+    if (this.pending !== undefined || this.abandoned) return
     this.pending = globalThis.setTimeout(() => {
       this.pending = undefined
       void this.persist()
-    }, WRITE_AFTER)
+    }, after)
   }
 
-  /** Write now if anything is waiting. Called before the log leaves, and on the way out. */
+  /**
+   * Write now if anything is waiting, and wait for a write under way. Called
+   * before the log leaves, and on the way out.
+   */
   flush = async (): Promise<void> => {
-    if (this.pending === undefined) return
+    if (this.pending === undefined) return this.writing
     globalThis.clearTimeout(this.pending)
     this.pending = undefined
     await this.persist()
+  }
+
+  /** The stored bytes as they are, for a project that cannot be opened. */
+  readStored = (): Promise<Uint8Array | null> => this.ports.storage.get(LOG_KEY)
+
+  /**
+   * Stop writing, for good, because the stored project is gone.
+   *
+   * A write that was still waiting would otherwise create the database again
+   * a moment after someone was told that nothing is left of it.
+   */
+  private abandon(): void {
+    this.abandoned = true
+    globalThis.clearTimeout(this.pending)
+    this.pending = undefined
+  }
+
+  /** The same, when it was erased from another tab and this one still shows it. */
+  private erasedElsewhere(): void {
+    if (this.abandoned) return
+    this.abandon()
+    this.failure = new Error(ERASED)
+    this.emit()
+  }
+
+  /** Erase the stored project with `erase`, in every tab that shows it. */
+  async wipe(erase: () => Promise<void>): Promise<void> {
+    this.abandon()
+    await this.writing
+    this.tabs.announce('erased')
+    await erase()
+  }
+
+  /**
+   * This log together with what another tab has stored since we last looked.
+   *
+   * Every tab writes the whole log, so writing ours over theirs would erase
+   * the work done there. Ours is returned as it is when there is nothing new.
+   */
+  private withStored(stored: Uint8Array | null): readonly Operation[] {
+    if (stored === null || (this.seen !== null && sameBytes(this.seen, stored))) return this.log
+    const elsewhere = parseLog(stored).filter((operation) => !this.folded.has(operation.id))
+    const merged = mergeLogs(this.log, elsewhere)
+    return merged.length === this.log.length ? this.log : merged
+  }
+
+  private adopt(log: readonly Operation[]): void {
+    if (log === this.log) return
+    this.log = log
+    this.snapshot = reduceOperations(log)
+    this.emit()
+  }
+
+  /** Show what another tab has just written. */
+  private async refresh(): Promise<void> {
+    if (!this.ready || this.abandoned) return
+    try {
+      const stored = await this.ports.storage.get(LOG_KEY)
+      if (stored === null || this.abandoned) return
+      const upToDate = this.saved === this.log
+      const merged = this.withStored(stored)
+      this.seen = stored
+      if (upToDate) this.saved = merged
+      this.adopt(merged)
+    } catch {
+      // The next write reads the same bytes, and reports what is wrong with them.
+    }
   }
 
   /**
@@ -203,13 +322,41 @@ export class Store {
    * the way out too: the failure is held and reported, and it clears itself the
    * moment a write succeeds.
    */
-  async persist(): Promise<void> {
+  persist(): Promise<void> {
+    this.writing = this.writing.then(() => this.write())
+    return this.writing
+  }
+
+  private async write(): Promise<void> {
+    if (this.abandoned) return
+    const { storage } = this.ports
+    let before = this.log
+    let written = before
+    let bytes: Uint8Array = new Uint8Array()
+    const change = (stored: Uint8Array | null): Uint8Array => {
+      if (stored === null && this.seen !== null) throw new Error(ERASED)
+      before = this.log
+      written = this.withStored(stored)
+      bytes = new TextEncoder().encode(JSON.stringify(written))
+      return bytes
+    }
+
     try {
-      const bytes = new TextEncoder().encode(JSON.stringify(this.log))
-      await this.ports.storage.set(LOG_KEY, bytes)
-      if (this.failure === null) return
+      if (storage.update) await storage.update(LOG_KEY, change)
+      else await storage.set(LOG_KEY, change(await storage.get(LOG_KEY)))
+      this.seen = bytes
+      this.saved = written
+      // Something may have been typed while the bytes were on their way. It is
+      // not in them, so it stays marked as unsaved and has its own write due.
+      this.adopt(this.log === before ? written : mergeLogs(this.log, written.filter(this.current)))
+      if (this.log !== this.saved) this.schedulePersist()
+      this.tabs.announce('changed')
+      if (this.failure === null || this.abandoned) return
       this.failure = null
     } catch (error) {
+      if (this.abandoned) return
+      if (error instanceof Error && error.message === ERASED) return this.erasedElsewhere()
+      this.schedulePersist(RETRY_AFTER)
       this.failure =
         error instanceof Error
           ? error
@@ -217,6 +364,8 @@ export class Store {
     }
     this.emit()
   }
+
+  private readonly current = (operation: Operation): boolean => !this.folded.has(operation.id)
 
   private emit(): void {
     for (const listener of this.listeners) listener()
@@ -228,7 +377,7 @@ export function createPorts(): Ports {
 }
 
 export function createStore(): Store {
-  return new Store(createPorts(), deviceId())
+  return new Store(createPorts(), deviceId(), browserTabs())
 }
 
 /**

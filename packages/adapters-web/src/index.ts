@@ -14,6 +14,7 @@
  * a key the browser will not export.
  */
 export { browserStorage, wipeEverything } from './storage.ts'
+export { browserTabs, type TabMessage, type Tabs } from './tabs.ts'
 export { browserClock, browserRandom, deviceId } from './clock.ts'
 export { storeToken, readToken, TokenNotStored } from './crypto.ts'
 export { encryptShare, decryptShare, measureArgonCost, type ShareResult } from '@kanbo/crypto'

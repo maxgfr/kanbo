@@ -29,6 +29,13 @@ function open(): Promise<IDBDatabase> {
   })
 }
 
+/**
+ * One request, answered once its transaction has been committed.
+ *
+ * The success of a request only says that the work was accepted: a full disk
+ * is reported later, when the transaction commits. Answering at the first of
+ * the two would call a write saved that never landed.
+ */
 function run<T>(
   database: IDBDatabase,
   mode: IDBTransactionMode,
@@ -37,35 +44,97 @@ function run<T>(
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE, mode)
     const request = work(transaction.objectStore(STORE))
-    request.addEventListener('success', () => resolve(request.result))
+    transaction.addEventListener('complete', () => resolve(request.result))
     request.addEventListener('error', () =>
-      reject(request.error ?? new Error('IndexedDB request failed.')),
+      reject(readable(request.error) ?? new Error('IndexedDB request failed.')),
     )
     transaction.addEventListener('abort', () =>
-      reject(transaction.error ?? new Error('IndexedDB aborted.')),
+      reject(readable(transaction.error) ?? new Error('IndexedDB aborted.')),
     )
   })
+}
+
+/** The one failure a person can do something about, in words that say what. */
+function readable(error: DOMException | null): Error | null {
+  return error?.name === 'QuotaExceededError'
+    ? new Error('There is no room left for it on this device.')
+    : error
+}
+
+/**
+ * Structured clone gives back an ArrayBuffer or a view depending on how it went
+ * in; normalised so callers never have to care. Anything else is not ours, and
+ * calling it "nothing stored" would invite the caller to overwrite it.
+ */
+function bytesOf(value: unknown): Uint8Array | null {
+  if (value === undefined) return null
+  if (value instanceof ArrayBuffer) return new Uint8Array(value)
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength)
+  }
+  throw new Error('The stored project could not be read.')
 }
 
 export function browserStorage(): Storage {
   // Opened once and reused: a handle per call would serialise every read behind
   // its own connection, and the board reads the whole log on load.
   let database: Promise<IDBDatabase> | null = null
-  const connection = () => (database ??= open())
+
+  function connection(): Promise<IDBDatabase> {
+    if (database) return database
+    const opening = open()
+    database = opening
+    const forget = () => {
+      if (database === opening) database = null
+    }
+    opening
+      .then((opened) => {
+        // Another tab is erasing everything. Holding on would keep the database
+        // alive for as long as this tab stays open.
+        opened.addEventListener('versionchange', () => {
+          opened.close()
+          forget()
+        })
+        opened.addEventListener('close', forget)
+      })
+      // A database that did not open once may open the next time.
+      .catch(forget)
+    return opening
+  }
 
   return {
     async get(key) {
-      const value = await run<unknown>(await connection(), 'readonly', (store) => store.get(key))
-      if (value === undefined) return null
-      // Structured clone gives back an ArrayBuffer or a view depending on how
-      // it went in; normalise so callers never have to care.
-      if (value instanceof Uint8Array) return value
-      if (value instanceof ArrayBuffer) return new Uint8Array(value)
-      return null
+      return bytesOf(
+        await run<unknown>(await connection(), 'readonly', (store) => store.get(key)),
+      )
     },
 
     async set(key, value) {
       await run(await connection(), 'readwrite', (store) => store.put(value, key))
+    },
+
+    async update(key, change) {
+      const opened = await connection()
+      // One transaction for the reading and the writing: the browser runs those
+      // of every tab one after the other, so nothing can come in between.
+      await new Promise<void>((resolve, reject) => {
+        const transaction = opened.transaction(STORE, 'readwrite')
+        const store = transaction.objectStore(STORE)
+        let refused: unknown = null
+        transaction.addEventListener('complete', () => resolve())
+        transaction.addEventListener('abort', () =>
+          reject(refused ?? readable(transaction.error) ?? new Error('IndexedDB aborted.')),
+        )
+        const reading: IDBRequest<unknown> = store.get(key)
+        reading.addEventListener('success', () => {
+          try {
+            store.put(change(bytesOf(reading.result)), key)
+          } catch (error) {
+            refused = error
+            transaction.abort()
+          }
+        })
+      })
     },
 
     async delete(key) {

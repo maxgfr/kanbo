@@ -34,6 +34,13 @@ export interface Random {
 export interface Storage {
   get(key: string): Promise<Uint8Array | null>
   set(key: string, value: Uint8Array): Promise<void>
+  /**
+   * Read a value and write what replaces it, with no other writer in between.
+   *
+   * Offered by a store that several writers share, such as the database that
+   * every tab of a browser opens. If `change` throws, nothing is written.
+   */
+  update?(key: string, change: (current: Uint8Array | null) => Uint8Array): Promise<void>
   delete(key: string): Promise<void>
   keys(prefix?: string): Promise<readonly string[]>
   /** Erase everything. Used by the "delete my data" path, which must leave nothing. */

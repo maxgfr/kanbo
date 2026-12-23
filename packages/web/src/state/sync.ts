@@ -101,6 +101,9 @@ export async function runSync(store: Store): Promise<SyncState> {
     // Sealed before the log is read, not after: anything pushed is out of our
     // hands, and a later edit must not quietly replace it here.
     store.seal()
+    // And written first: the repository must not hold what a reload of this
+    // browser would lose, nor miss what another tab has just added.
+    await store.flush()
     const result = await synchronise(built.provider, store.device, store.getLog())
     await store.absorb(result.log)
     return { kind: 'idle', at: Date.now() }

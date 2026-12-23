@@ -3,12 +3,14 @@
 import { navigatingAway } from './boot/policy.ts'
 
 import { type ShareLink, ShareError, parseFragment } from '@kanbo/core'
-import { StrictMode } from 'react'
+import { type ReactNode, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { createStore } from './state/store.ts'
 import { StoreContext } from './state/useStore.ts'
 import { App } from './ui/App.tsx'
+import { Button } from './ui/design/Button.tsx'
+import { download } from './ui/design/download.ts'
 import { ReaderView } from './ui/share/ReaderView.tsx'
 import { applyTheme } from './ui/theme.ts'
 import './styles.css'
@@ -21,11 +23,12 @@ applyTheme()
 
 const reactRoot = createRoot(root)
 
-function fatal(title: string, detail: string): void {
+function fatal(title: string, detail: string, action?: ReactNode): void {
   reactRoot.render(
     <main className="kb-empty" style={{ height: '100dvh' }}>
       <h1 className="kb-empty__title">{title}</h1>
       <p className="kb-empty__body">{detail}</p>
+      {action}
     </main>,
   )
 }
@@ -84,6 +87,13 @@ function start(): void {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void store.flush()
   })
+  // Asked only while something is not on disk: the moment after an edit, or for
+  // as long as the browser refuses to write.
+  window.addEventListener('beforeunload', (event) => {
+    if (!store.isUnsaved()) return
+    void store.flush()
+    event.preventDefault()
+  })
 
   store
     .load()
@@ -102,6 +112,21 @@ function start(): void {
       fatal(
         'Kanbo could not open your data',
         `${error instanceof Error ? error.message : 'The stored project could not be read.'} Nothing has been changed or overwritten.`,
+        // Nothing else on this page can reach those bytes, and someone about to
+        // clear the browser's data to get going again needs a copy first.
+        <Button
+          icon="archive"
+          onClick={() =>
+            void store
+              .readStored()
+              .then((stored) =>
+                download('kanbo-stored-project.json', stored ?? '', 'application/json'),
+              )
+              .catch(() => undefined)
+          }
+        >
+          Download the stored data
+        </Button>,
       )
     })
 }

@@ -13,6 +13,7 @@ import { Button } from '../design/Button.tsx'
 import { Icon } from '../design/Icon.tsx'
 import { useDialog } from '../design/useDialog.ts'
 import { COPY_REFUSED, copyText } from '../design/clipboard.ts'
+import { download } from '../design/download.ts'
 
 type Made = {
   readonly link: string
@@ -33,28 +34,9 @@ function readerBase(): string {
   return url.toString()
 }
 
-/**
- * Hand the ciphertext over as a file, without a round trip through anything.
- *
- * Revoked a tick after the click rather than on the next line: same tick races
- * the browser's own start of the download, and losing it here means a share
- * whose recipient can never open it.
- */
+/** Hand the ciphertext over as a file, without a round trip through anything. */
 function downloadFile(share: Made) {
-  const url = URL.createObjectURL(
-    new Blob([encodeEnvelope(share.envelope)], { type: 'application/octet-stream' }),
-  )
-  const link = document.createElement('a')
-  link.href = url
-  link.download = share.fileName
-  link.rel = 'noopener'
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  setTimeout(() => {
-    link.remove()
-    URL.revokeObjectURL(url)
-  }, 0)
+  download(share.fileName, encodeEnvelope(share.envelope), 'application/octet-stream')
 }
 
 export function ShareDialog({
