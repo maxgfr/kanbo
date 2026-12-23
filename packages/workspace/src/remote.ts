@@ -1,4 +1,5 @@
 import {
+  type FailedPush,
   type GitHubConfig,
   type GitProvider,
   type Http,
@@ -19,6 +20,7 @@ import {
   parseGitLabProject,
   parseRepository,
   planIssueSync,
+  pushStates,
   gitHubProvider,
   gitLabProvider,
   synchronise,
@@ -185,6 +187,8 @@ export type IssueReport = {
   readonly imported: number
   readonly updated: number
   readonly pushed: number
+  /** Issues the forge would not let us write. */
+  readonly failed: readonly FailedPush[]
   readonly plan: IssueSyncPlan
 }
 
@@ -207,7 +211,7 @@ export async function issuesReconcile(
   if (!apply) {
     return {
       workspace,
-      result: { imported: 0, updated: 0, pushed: 0, plan },
+      result: { imported: 0, updated: 0, pushed: 0, failed: [], plan },
     }
   }
 
@@ -225,16 +229,7 @@ export async function issuesReconcile(
 
   // Pushing happens after the local side settles, so a failure upward leaves
   // the board consistent rather than half-reconciled.
-  let pushed = 0
-  for (const change of plan.toPush) {
-    try {
-      await provider.updateIssue(change.number, { state: change.state })
-      pushed++
-    } catch {
-      // Counted rather than fatal: one issue we cannot write should not stop
-      // the rest from reconciling.
-    }
-  }
+  const { pushed, failed } = await pushStates(provider, plan)
 
   return {
     workspace: after,
@@ -242,6 +237,7 @@ export async function issuesReconcile(
       imported: plan.toCreate.length,
       updated: plan.toUpdate.length,
       pushed,
+      failed,
       plan,
     },
   }

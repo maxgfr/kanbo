@@ -1,7 +1,9 @@
 import {
+  type FailedPush,
   type IssueSyncPlan,
   type OperationBody,
   type RemoteIssue,
+  failedNotice,
   hasIssues,
   membersForHandles,
   newItem,
@@ -9,6 +11,7 @@ import {
   operationsForSync,
   operationsForUnlink,
   planIssueSync,
+  pushStates,
   typeFromLabels,
   unconfirmedNotice,
 } from '@kanbo/core'
@@ -72,11 +75,12 @@ export async function syncIssues(store: Store): Promise<IssueSyncReport> {
   const plan = planIssueSync(project, issues, doneStatuses, built.provider.repository)
   const ports = createPorts()
   const doubt = unconfirmedNotice(plan)
-  const reportFor = (pushed: number) => {
+  const reportFor = (pushed: number, failed: readonly FailedPush[]) => {
     const count = plan.toCreate.length + plan.toUpdate.length + pushed
     const said = [
       count > 0 &&
         `Imported ${plan.toCreate.length}, updated ${plan.toUpdate.length}, pushed ${pushed}.`,
+      failedNotice(failed),
       doubt,
     ].filter(Boolean)
     return {
@@ -113,18 +117,8 @@ export async function syncIssues(store: Store): Promise<IssueSyncReport> {
 
   // Pushing happens after the local side settles, so a failure upward leaves
   // the board consistent rather than half-reconciled.
-  let pushed = 0
-  for (const change of plan.toPush) {
-    try {
-      await built.provider.updateIssue(change.number, { state: change.state })
-      pushed++
-    } catch {
-      // Reported in the count rather than aborting: one issue we cannot write
-      // should not stop the rest from reconciling.
-    }
-  }
-
-  return reportFor(pushed)
+  const { pushed, failed } = await pushStates(built.provider, plan)
+  return reportFor(pushed, failed)
 }
 
 function describeFailure(error: unknown): string {

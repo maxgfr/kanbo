@@ -63,6 +63,7 @@ import {
   byOrder,
   exportCsv,
   exportJson,
+  failedNotice,
   unconfirmedNotice,
 } from '@kanbo/core'
 
@@ -1286,6 +1287,8 @@ export const COMMANDS: Record<string, Command> = {
         context.out(
           `Imported ${result.imported}, updated ${result.updated}, pushed ${result.pushed}.`,
         )
+        const refused = failedNotice(result.failed)
+        if (refused !== null) context.out(refused)
         explainDoubt()
       })
     },

@@ -41,6 +41,19 @@ async function finishedCard() {
   return { store, item: () => itemById(store.getProject(), item.id)! }
 }
 
+describe('a forge that refuses the update', () => {
+  it('is what the report says, not that everything matches', async () => {
+    const { store } = await finishedCard()
+    const { unconfirmed, repository } = await syncIssues(store)
+    await settleLink(store, unconfirmed![0]!, repository!, true)
+    forge.updateIssue.mockRejectedValue(new Error('GitHub refused the request (403).'))
+
+    const report = await syncIssues(store)
+    expect(report.pushed).toBe(0)
+    expect(report.message).toBe('Could not update #1: GitHub refused the request (403).')
+  })
+})
+
 describe('a card linked before the repository was recorded', () => {
   it('closes nothing, is not imported again, and is asked about', async () => {
     const { store } = await finishedCard()

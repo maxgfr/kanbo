@@ -232,6 +232,42 @@ export function planIssueSync(
   return { repository, toCreate, toUpdate, toPush, unconfirmed }
 }
 
+/** One issue the forge would not let us write, and what it said. */
+export type FailedPush = { readonly number: number; readonly reason: string }
+
+/** What to say about the issues that could not be written, or null. */
+export function failedNotice(failed: readonly FailedPush[]): string | null {
+  const [first] = failed
+  if (!first) return null
+  const count = failed.length === 1 ? `#${first.number}` : `${failed.length} issues`
+  return `Could not update ${count}: ${first.reason}`
+}
+
+/**
+ * Write the state of finished and reopened cards to the forge.
+ *
+ * One issue we cannot write does not stop the rest, and is not forgotten
+ * either: a card that says done beside an issue that is still open is exactly
+ * what somebody pressed the button to get rid of.
+ */
+export async function pushStates(
+  connector: Pick<IssueConnector, 'updateIssue'>,
+  plan: IssueSyncPlan,
+): Promise<{ readonly pushed: number; readonly failed: readonly FailedPush[] }> {
+  let pushed = 0
+  const failed: FailedPush[] = []
+  for (const { number, state } of plan.toPush) {
+    try {
+      await connector.updateIssue(number, { state })
+      pushed++
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'the forge gave no reason.'
+      failed.push({ number, reason })
+    }
+  }
+  return { pushed, failed }
+}
+
 /**
  * What to say about the cards nobody has confirmed, or null.
  *
