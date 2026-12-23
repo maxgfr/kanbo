@@ -8,11 +8,14 @@ import {
   type RemotePullRequest,
   deliveryOf,
   hasIssues,
+  issueNumberOf,
   linkPullRequests,
   linksByItem,
   membersForHandles,
   newItem,
+  operationsForLink,
   operationsForSync,
+  operationsForUnlink,
   parseGitLabProject,
   parseRepository,
   planIssueSync,
@@ -25,7 +28,7 @@ import {
 } from '@kanbo/core'
 import { nodeHttp, readToken, storeToken } from '@kanbo/adapters-node'
 
-import { KanboError } from './resolve.ts'
+import { KanboError, resolveItem } from './resolve.ts'
 import { type Workspace, replaceLog } from './session.ts'
 import type { Outcome } from './write.ts'
 
@@ -199,7 +202,7 @@ export async function issuesReconcile(
   )
 
   const issues: readonly RemoteIssue[] = await provider.listIssues({})
-  const plan = planIssueSync(project, issues, doneStatuses)
+  const plan = planIssueSync(project, issues, doneStatuses, provider.repository)
 
   if (!apply) {
     return {
@@ -241,6 +244,39 @@ export async function issuesReconcile(
       pushed,
       plan,
     },
+  }
+}
+
+/**
+ * Say whether these cards mirror the issues of those numbers in this repository.
+ *
+ * The answer a plan asks for when it lists cards as unconfirmed.
+ */
+export async function issueLink(
+  workspace: Workspace,
+  refs: readonly string[],
+  same: boolean,
+): Promise<Outcome<readonly { ref: string; number: number; linked: boolean }[]>> {
+  const cards = refs.map((ref) => {
+    const item = resolveItem(workspace.project, ref)
+    const number = issueNumberOf(item)
+    if (number === null) throw new KanboError(`${item.ref} carries no issue number.`)
+    return { item, number }
+  })
+
+  const { provider } = await connect(workspace)
+  if (!hasIssues(provider)) throw new KanboError('This forge does not expose issues.')
+
+  const after = await workspace.commit(
+    ...cards.flatMap(({ item, number }) =>
+      same
+        ? operationsForLink(item.id, number, provider.repository)
+        : operationsForUnlink(item.id),
+    ),
+  )
+  return {
+    workspace: after,
+    result: cards.map(({ item, number }) => ({ ref: item.ref, number, linked: same })),
   }
 }
 

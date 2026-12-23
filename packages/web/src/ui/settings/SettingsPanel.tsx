@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 
 import { documentMode, documentUrlFor } from '../../boot/policy.ts'
 import { handOver } from '../../boot/handover.ts'
-import { syncIssues } from '../../state/issues.ts'
+import { type IssueSyncReport, syncIssues } from '../../state/issues.ts'
 import { FORGE_DEFAULTS } from '../../state/sync.ts'
 import { type SyncState, hasToken, runSync, saveToken } from '../../state/sync.ts'
 import { usePorts, useProject } from '../../state/useStore.ts'
@@ -17,6 +17,7 @@ import { useDialog } from '../design/useDialog.ts'
 import { setTheme, type Theme, currentTheme } from '../theme.ts'
 import { ColumnsSection } from './ColumnsSection.tsx'
 import { ImportFile } from './ImportFile.tsx'
+import { UnconfirmedLinks } from './UnconfirmedLinks.tsx'
 import { ProjectSection } from './ProjectSection.tsx'
 import { FieldsSection, LabelsSection } from './VocabularySections.tsx'
 
@@ -328,7 +329,7 @@ function RepositorySection({
   const [tokenProblem, setTokenProblem] = useState<string | null>(null)
   const [state, setState] = useState<SyncState>({ kind: 'idle', at: null })
   const [issuesBusy, setIssuesBusy] = useState(false)
-  const [issueReport, setIssueReport] = useState<string | null>(null)
+  const [issueReport, setIssueReport] = useState<IssueSyncReport | null>(null)
 
   useEffect(() => {
     void hasToken(store)
@@ -481,11 +482,15 @@ function RepositorySection({
           onClick={() => {
             setIssuesBusy(true)
             void syncIssues(store)
-              .then((report) => setIssueReport(report.message))
+              .then(setIssueReport)
               .catch((error: unknown) =>
-                setIssueReport(
-                  error instanceof Error ? error.message : 'The issues could not be reconciled.',
-                ),
+                setIssueReport({
+                  imported: 0,
+                  updated: 0,
+                  pushed: 0,
+                  message:
+                    error instanceof Error ? error.message : 'The issues could not be reconciled.',
+                }),
               )
               // Cleared whatever happened: a button stuck on "Reconciling…"
               // cannot be tried again without closing the panel.
@@ -494,8 +499,9 @@ function RepositorySection({
         >
           {issuesBusy ? 'Reconciling\u2026' : 'Reconcile issues'}
         </Button>
-        {issueReport && <span className="kb-muted">{issueReport}</span>}
+        {issueReport && <span className="kb-muted">{issueReport.message}</span>}
       </div>
+      {issueReport !== null && <UnconfirmedLinks report={issueReport} />}
       <p className="kb-muted" style={{ margin: 0, fontSize: 'var(--step--1)', lineHeight: 1.6 }}>
         Issues become cards and closed cards close their issues. Kanbo keeps sprints, points,
         dependencies and order to itself — a forge has no place for them, and inventing labels to

@@ -60,6 +60,8 @@ export function gitHubProvider(http: Http, config: GitHubConfig): GitProvider & 
   return {
     id: 'github',
     apiBaseUrl: config.apiBaseUrl,
+    // Lower case: GitHub does not tell `Acme/Board` from `acme/board`.
+    repository: repo.toLowerCase(),
 
     async readFile(path) {
       const url = `${base}/${encodeURI(path)}?ref=${encodeURIComponent(config.branch)}`

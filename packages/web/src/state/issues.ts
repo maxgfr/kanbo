@@ -1,13 +1,16 @@
 import {
-  ISSUE_FIELD,
+  type IssueSyncPlan,
   type OperationBody,
   type RemoteIssue,
   hasIssues,
   membersForHandles,
   newItem,
+  operationsForLink,
   operationsForSync,
+  operationsForUnlink,
   planIssueSync,
   typeFromLabels,
+  unconfirmedNotice,
 } from '@kanbo/core'
 
 import { buildProvider } from './sync.ts'
@@ -19,6 +22,9 @@ export type IssueSyncReport = {
   readonly updated: number
   readonly pushed: number
   readonly message: string
+  /** Cards that carry the number of an issue here, for a person to settle. */
+  readonly unconfirmed?: IssueSyncPlan['unconfirmed']
+  readonly repository?: string
 }
 
 /**
@@ -63,17 +69,25 @@ export async function syncIssues(store: Store): Promise<IssueSyncReport> {
     }
   }
 
-  const plan = planIssueSync(project, issues, doneStatuses)
+  const plan = planIssueSync(project, issues, doneStatuses, built.provider.repository)
   const ports = createPorts()
-  const reportFor = (pushed: number) => ({
-    imported: plan.toCreate.length,
-    updated: plan.toUpdate.length,
-    pushed,
-    message:
-      plan.toCreate.length + plan.toUpdate.length + pushed === 0
-        ? 'Everything already matches.'
-        : `Imported ${plan.toCreate.length}, updated ${plan.toUpdate.length}, pushed ${pushed}.`,
-  })
+  const doubt = unconfirmedNotice(plan)
+  const reportFor = (pushed: number) => {
+    const count = plan.toCreate.length + plan.toUpdate.length + pushed
+    const said = [
+      count > 0 &&
+        `Imported ${plan.toCreate.length}, updated ${plan.toUpdate.length}, pushed ${pushed}.`,
+      doubt,
+    ].filter(Boolean)
+    return {
+      imported: plan.toCreate.length,
+      updated: plan.toUpdate.length,
+      pushed,
+      message: said.join(' ') || 'Everything already matches.',
+      unconfirmed: plan.unconfirmed,
+      repository: plan.repository,
+    }
+  }
 
   // The policy — which column an issue lands in, that a closed issue is moved
   // rather than flagged, that assignees are read only on import — lives in
@@ -117,6 +131,18 @@ function describeFailure(error: unknown): string {
   return error instanceof Error ? error.message : 'The issues could not be reconciled.'
 }
 
+/** Record what a person said about a card whose issue was in doubt. */
+export async function settleLink(
+  store: Store,
+  { item, issue }: IssueSyncPlan['unconfirmed'][number],
+  repository: string,
+  same: boolean,
+): Promise<void> {
+  await store.dispatch(
+    ...(same ? operationsForLink(item.id, issue.number, repository) : operationsForUnlink(item.id)),
+  )
+}
+
 /** Create an issue from a card, and remember the link. */
 export async function createIssueFrom(store: Store, itemId: string): Promise<string> {
   const built = await buildProvider(store)
@@ -132,12 +158,7 @@ export async function createIssueFrom(store: Store, itemId: string): Promise<str
       body: item.description,
       labels: item.type === 'bug' ? ['bug'] : [],
     })
-    await store.dispatch({
-      kind: 'item.setField',
-      itemId,
-      fieldId: ISSUE_FIELD,
-      value: issue.number,
-    })
+    await store.dispatch(...operationsForLink(itemId, issue.number, built.provider.repository))
     return `Opened issue #${issue.number}.`
   } catch (error) {
     return error instanceof Error ? error.message : 'The issue could not be created.'

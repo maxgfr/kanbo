@@ -42,6 +42,8 @@ export type RemotePullRequest = {
 }
 
 export interface IssueConnector {
+  /** Which repository the numbers belong to: its address in the forge's API. */
+  readonly repository: string
   listIssues(options: { readonly since?: number }): Promise<readonly RemoteIssue[]>
   createIssue(input: {
     readonly title: string
@@ -69,11 +71,36 @@ export function hasIssues(provider: unknown): provider is IssueConnector {
 
 /** The custom field Kanbo uses to remember which issue an item mirrors. */
 export const ISSUE_FIELD = 'github.issue'
+/**
+ * And which repository that issue is in, as `IssueConnector.repository`.
+ *
+ * A number alone says nothing: every repository has an issue #1. Beside the
+ * number rather than in it, so that versions which only know the number go on
+ * reading it.
+ */
+export const ISSUE_REPOSITORY_FIELD = 'github.issue.repository'
 export const BRANCH_FIELD = 'github.branch'
 
 export function issueNumberOf(item: Item): number | null {
   const value = item.fields[ISSUE_FIELD]
   return typeof value === 'number' ? value : null
+}
+
+/** The operations that make a card mirror an issue. */
+export function operationsForLink(
+  itemId: string,
+  number: number,
+  repository: string,
+): readonly OperationBody[] {
+  return [
+    { kind: 'item.setField', itemId, fieldId: ISSUE_REPOSITORY_FIELD, value: repository },
+    { kind: 'item.setField', itemId, fieldId: ISSUE_FIELD, value: number },
+  ]
+}
+
+/** And the one that makes it stop. */
+export function operationsForUnlink(itemId: string): readonly OperationBody[] {
+  return [{ kind: 'item.setField', itemId, fieldId: ISSUE_FIELD, value: null }]
 }
 
 /**
@@ -114,6 +141,7 @@ export function membersForHandles(project: Project, logins: readonly string[]): 
 }
 
 export type IssueSyncPlan = {
+  readonly repository: string
   /** Issues with no matching item: they become new cards. */
   readonly toCreate: readonly RemoteIssue[]
   /** Items whose issue moved on: the card catches up. */
@@ -124,6 +152,11 @@ export type IssueSyncPlan = {
     readonly number: number
     readonly state: 'open' | 'closed'
   }[]
+  /**
+   * Cards that carry the number of an issue here, and may mean another one.
+   * Nothing is done about either until a person says which it is.
+   */
+  readonly unconfirmed: readonly { readonly item: Item; readonly issue: RemoteIssue }[]
 }
 
 /**
@@ -132,26 +165,43 @@ export type IssueSyncPlan = {
  * Pure, so the decision is testable and so the UI can show what is about to
  * happen before anything is written to someone's repository. Reconciliation
  * that surprises people is reconciliation they turn off.
+ *
+ * A card counts as the mirror of an issue only when it names this repository.
+ * Cards linked before the repository was recorded name none, and guessing would
+ * close somebody's issue in a repository the card has nothing to do with. The
+ * same number in another repository is another issue, unless the title is the
+ * same too: that is what a renamed repository looks like, so it is asked about.
  */
 export function planIssueSync(
   project: Project,
   issues: readonly RemoteIssue[],
   doneStatusIds: ReadonlySet<string>,
+  repository: string,
 ): IssueSyncPlan {
   const byNumber = new Map<number, Item>()
+  const doubtful: { item: Item; number: number; elsewhere: boolean }[] = []
   for (const item of project.items) {
     const number = issueNumberOf(item)
-    if (number !== null) byNumber.set(number, item)
+    if (number === null) continue
+    const named = item.fields[ISSUE_REPOSITORY_FIELD]
+    if (named === repository) byNumber.set(number, item)
+    else doubtful.push({ item, number, elsewhere: typeof named === 'string' })
   }
 
   const toCreate: RemoteIssue[] = []
   const toUpdate: { item: Item; issue: RemoteIssue }[] = []
   const toPush: { item: Item; number: number; state: 'open' | 'closed' }[] = []
+  const unconfirmed: { item: Item; issue: RemoteIssue }[] = []
 
   for (const issue of issues) {
     const item = byNumber.get(issue.number)
     if (!item) {
-      toCreate.push(issue)
+      const maybe = doubtful.filter(
+        (link) =>
+          link.number === issue.number && (!link.elsewhere || link.item.title === issue.title),
+      )
+      if (maybe.length === 0) toCreate.push(issue)
+      for (const link of maybe) unconfirmed.push({ item: link.item, issue })
       continue
     }
 
@@ -179,12 +229,27 @@ export function planIssueSync(
     }
   }
 
-  return { toCreate, toUpdate, toPush }
+  return { repository, toCreate, toUpdate, toPush, unconfirmed }
+}
+
+/**
+ * What to say about the cards nobody has confirmed, or null.
+ *
+ * Shared, because a terminal and a browser that explained this differently
+ * would sound like two different problems.
+ */
+export function unconfirmedNotice(plan: IssueSyncPlan): string | null {
+  const count = new Set(plan.unconfirmed.map(({ item }) => item.id)).size
+  if (count === 0) return null
+  return count === 1
+    ? '1 card may mirror an issue of another repository, and was left alone.'
+    : `${count} cards may mirror issues of another repository, and were left alone.`
 }
 
 /** Operations that bring imported issues onto the board. */
 export function operationsForImport(
   issues: readonly RemoteIssue[],
+  repository: string,
   makeItem: (issue: RemoteIssue) => Item,
 ): readonly OperationBody[] {
   return issues.flatMap((issue) => {
@@ -193,12 +258,7 @@ export function operationsForImport(
     const item = makeItem(issue)
     return [
       { kind: 'item.create' as const, item },
-      {
-        kind: 'item.setField' as const,
-        itemId: item.id,
-        fieldId: ISSUE_FIELD,
-        value: issue.number,
-      },
+      ...operationsForLink(item.id, issue.number, repository),
     ]
   })
 }
@@ -253,7 +313,7 @@ export function operationsForSync(
   // pull request naming KAN-3 attaches itself to every card that answers to it.
   let offset = 0
   const bodies: OperationBody[] = [
-    ...operationsForImport(plan.toCreate, (issue) => ({
+    ...operationsForImport(plan.toCreate, plan.repository, (issue) => ({
       ...makeItem(issue, issue.state === 'closed' ? done?.id : backlog?.id),
       ref: refAt(project, offset++),
     })),

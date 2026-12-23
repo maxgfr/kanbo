@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { operationsForLink } from './connectors/issues.ts'
 import { reduceOperations } from './ops/reduce.ts'
 import { anItem, op, statusOperations } from './ops/testing.ts'
 import {
@@ -75,6 +76,17 @@ describe('sharePayload', () => {
     ])
     const shared = sharePayload(discussed, '', 5000).project
     expect(shared.comments.map((comment) => comment.body)).toEqual(['about the visible card'])
+  })
+
+  it('does not say which repository a card mirrors', () => {
+    const [named, numbered] = operationsForLink('1', 7, 'https://api.github.com/repos/o/secret')
+    const mirrored = reduceOperations([
+      ...statusOperations(),
+      op('a', 10, { kind: 'item.create', item: anItem('1') }),
+      op('a', 11, named!),
+      op('a', 12, numbered!),
+    ])
+    expect(JSON.stringify(sharePayload(mirrored, '', 5000))).not.toContain('secret')
   })
 
   it('carries no operation log, so a share is not a history', () => {

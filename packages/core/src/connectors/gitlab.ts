@@ -61,6 +61,7 @@ export function gitLabProvider(http: Http, config: GitLabConfig): GitProvider & 
   return {
     id: 'gitlab',
     apiBaseUrl: config.apiBaseUrl,
+    repository: base.toLowerCase(),
 
     async readFile(path) {
       const response = await http.request(

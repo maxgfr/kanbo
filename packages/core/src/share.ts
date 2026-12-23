@@ -25,6 +25,7 @@
  * an adapter, because the domain does no I/O and reaches for no global.
  */
 import type { Project } from './model/types.ts'
+import { ISSUE_REPOSITORY_FIELD } from './connectors/issues.ts'
 import { flawIn } from './ops/check.ts'
 
 export const SHARE_VERSION = 1
@@ -115,10 +116,16 @@ export function base64UrlToBytes(encoded: string): Uint8Array {
  *
  * Archived items are dropped, with what was said about them, and the operation
  * log is absent by construction: a share is a picture of the board, not its
- * history.
+ * history. The address of the repository a card came from stays home too: it may
+ * be a private one, and the reader has no use for it.
  */
 export function sharePayload(project: Project, note: string, now: number): SharePayload {
-  const items = project.items.filter((item) => !item.archived)
+  const items = project.items
+    .filter((item) => !item.archived)
+    .map((item) => {
+      const { [ISSUE_REPOSITORY_FIELD]: _private, ...fields } = item.fields
+      return { ...item, fields }
+    })
   const shown = new Set(items.map((item) => item.id))
   return {
     v: SHARE_VERSION,

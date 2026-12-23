@@ -131,6 +131,8 @@ Tell the user what you are about to do, and wait, for anything in this list:
 - `rm`, `column rm`, `sprint rm`, `milestone rm`, `person rm` — deletion.
 - `share` — it produces a link that decrypts the **whole board**, cannot be
   revoked, and does not expire. It is a copy.
+- `issues same` — a wrong yes lets the next `issues --apply` close an issue the
+  card has nothing to do with. The user decides, with both titles in view.
 - `sync`, `issues --apply` — these reach the network and write to a repository.
 - `import` — merging is safe and idempotent, but say whose export it is.
 
@@ -146,6 +148,7 @@ kanbo remote set --forge github --repo owner/name --branch main
 kanbo token set          # reads the token from the terminal; never pass it as an argument
 kanbo sync
 kanbo issues             # a plan; add --apply to carry it out
+kanbo issues same KAN-3  # a card listed as "?" is that issue ("other": it is not)
 kanbo prs                # pull requests matched to cards, and what CI says
 ```
 

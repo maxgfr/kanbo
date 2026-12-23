@@ -7,10 +7,12 @@ import { anItem, op, statusOperations } from '../ops/testing.ts'
 import type { Ports } from '../ports/index.ts'
 import {
   ISSUE_FIELD,
+  ISSUE_REPOSITORY_FIELD,
   type RemoteIssue,
   issueNumberOf,
   membersForHandles,
   operationsForImport,
+  operationsForLink,
   operationsForSync,
   planIssueSync,
   typeFromLabels,
@@ -31,6 +33,16 @@ function anIssue(number: number, overrides: Partial<RemoteIssue> = {}): RemoteIs
 }
 
 const DONE = new Set(['done'])
+const REPOSITORY = 'https://api.github.com/repos/o/r'
+/** What a card that mirrors issue #1 of that repository carries. */
+const HERE = { [ISSUE_FIELD]: 1, [ISSUE_REPOSITORY_FIELD]: REPOSITORY }
+const NOTHING = {
+  repository: REPOSITORY,
+  toCreate: [],
+  toUpdate: [],
+  toPush: [],
+  unconfirmed: [],
+}
 
 function projectWith(...bodies: Parameters<typeof op>[2][]) {
   return reduceOperations([
@@ -54,17 +66,17 @@ describe('typeFromLabels', () => {
 
 describe('planIssueSync', () => {
   it('imports an issue nothing on the board mirrors', () => {
-    const plan = planIssueSync(projectWith(), [anIssue(1)], DONE)
+    const plan = planIssueSync(projectWith(), [anIssue(1)], DONE, REPOSITORY)
     expect(plan.toCreate.map((issue) => issue.number)).toEqual([1])
   })
 
   it('does nothing when both sides agree', () => {
     const project = projectWith({
       kind: 'item.create',
-      item: anItem('1', { title: 'Issue 1', fields: { [ISSUE_FIELD]: 1 }, updatedAt: 1000 }),
+      item: anItem('1', { title: 'Issue 1', fields: HERE, updatedAt: 1000 }),
     })
-    const plan = planIssueSync(project, [anIssue(1)], DONE)
-    expect(plan).toEqual({ toCreate: [], toUpdate: [], toPush: [] })
+    const plan = planIssueSync(project, [anIssue(1)], DONE, REPOSITORY)
+    expect(plan).toEqual(NOTHING)
   })
 
   it('closes the issue when the card was finished here more recently', () => {
@@ -73,20 +85,21 @@ describe('planIssueSync', () => {
       item: anItem('1', {
         title: 'Issue 1',
         statusId: 'done',
-        fields: { [ISSUE_FIELD]: 1 },
+        fields: HERE,
         updatedAt: 2000,
       }),
     })
-    const plan = planIssueSync(project, [anIssue(1, { updatedAt: 1000 })], DONE)
+    const plan = planIssueSync(project, [anIssue(1, { updatedAt: 1000 })], DONE, REPOSITORY)
     expect(plan.toPush).toEqual([{ item: expect.anything(), number: 1, state: 'closed' }])
   })
 
   it('pulls the closure in when the issue was closed more recently', () => {
     const project = projectWith({
       kind: 'item.create',
-      item: anItem('1', { title: 'Issue 1', fields: { [ISSUE_FIELD]: 1 }, updatedAt: 1000 }),
+      item: anItem('1', { title: 'Issue 1', fields: HERE, updatedAt: 1000 }),
     })
-    const plan = planIssueSync(project, [anIssue(1, { state: 'closed', updatedAt: 2000 })], DONE)
+    const closed = anIssue(1, { state: 'closed', updatedAt: 2000 })
+    const plan = planIssueSync(project, [closed], DONE, REPOSITORY)
     expect(plan.toUpdate).toHaveLength(1)
     expect(plan.toPush).toHaveLength(0)
   })
@@ -94,9 +107,10 @@ describe('planIssueSync', () => {
   it('takes the newer text when only the wording differs', () => {
     const project = projectWith({
       kind: 'item.create',
-      item: anItem('1', { title: 'Old title', fields: { [ISSUE_FIELD]: 1 }, updatedAt: 1000 }),
+      item: anItem('1', { title: 'Old title', fields: HERE, updatedAt: 1000 }),
     })
-    const plan = planIssueSync(project, [anIssue(1, { title: 'New title', updatedAt: 2000 })], DONE)
+    const renamed = anIssue(1, { title: 'New title', updatedAt: 2000 })
+    const plan = planIssueSync(project, [renamed], DONE, REPOSITORY)
     expect(plan.toUpdate[0]?.issue.title).toBe('New title')
   })
 
@@ -105,24 +119,66 @@ describe('planIssueSync', () => {
     // Doing nothing is honest; guessing would silently overwrite someone.
     const project = projectWith({
       kind: 'item.create',
-      item: anItem('1', { title: 'Here', fields: { [ISSUE_FIELD]: 1 }, updatedAt: 1000 }),
+      item: anItem('1', { title: 'Here', fields: HERE, updatedAt: 1000 }),
     })
-    const plan = planIssueSync(project, [anIssue(1, { title: 'There', updatedAt: 1000 })], DONE)
+    const there = anIssue(1, { title: 'There', updatedAt: 1000 })
+    const plan = planIssueSync(project, [there], DONE, REPOSITORY)
     expect(plan.toUpdate).toHaveLength(0)
     expect(plan.toPush).toHaveLength(0)
   })
 
   it('ignores cards that were never linked to an issue', () => {
     const project = projectWith({ kind: 'item.create', item: anItem('1') })
-    const plan = planIssueSync(project, [], DONE)
-    expect(plan).toEqual({ toCreate: [], toUpdate: [], toPush: [] })
+    const plan = planIssueSync(project, [], DONE, REPOSITORY)
+    expect(plan).toEqual(NOTHING)
+  })
+})
+
+describe('an issue number from another repository', () => {
+  const OTHER = 'https://api.github.com/repos/o/other'
+  const finished = (fields: Record<string, string | number>, title = 'Issue 1') =>
+    projectWith({
+      kind: 'item.create',
+      item: anItem('1', { title, statusId: 'done', fields, updatedAt: 2000 }),
+    })
+  const open = anIssue(1, { updatedAt: 1000 })
+
+  it('never closes the issue that has the same number here', () => {
+    const project = finished({ [ISSUE_FIELD]: 1, [ISSUE_REPOSITORY_FIELD]: OTHER }, 'Something else')
+    const plan = planIssueSync(project, [open], DONE, REPOSITORY)
+    // Two different issues, so this one becomes a card of its own.
+    expect(plan).toEqual({ ...NOTHING, toCreate: [open] })
+  })
+
+  it('is asked about when the title matches too, as after a rename', () => {
+    const project = finished({ [ISSUE_FIELD]: 1, [ISSUE_REPOSITORY_FIELD]: OTHER })
+    const plan = planIssueSync(project, [open], DONE, REPOSITORY)
+    expect(plan).toEqual({ ...NOTHING, unconfirmed: [{ item: project.items[0], issue: open }] })
+  })
+
+  it('is asked about when the card was linked before repositories were recorded', () => {
+    const project = finished({ [ISSUE_FIELD]: 1 }, 'Something else')
+    const plan = planIssueSync(project, [open], DONE, REPOSITORY)
+    expect(plan).toEqual({ ...NOTHING, unconfirmed: [{ item: project.items[0], issue: open }] })
+  })
+
+  it('counts from the moment somebody confirms it', () => {
+    const project = projectWith(
+      {
+        kind: 'item.create',
+        item: anItem('1', { statusId: 'done', fields: { [ISSUE_FIELD]: 1 }, updatedAt: 2000 }),
+      },
+      ...operationsForLink('1', 1, REPOSITORY),
+    )
+    const plan = planIssueSync(project, [open], DONE, REPOSITORY)
+    expect(plan.toPush).toEqual([{ item: project.items[0], number: 1, state: 'closed' }])
   })
 })
 
 describe('operationsForImport', () => {
   it('creates the item and tags it with the issue number', () => {
     let counter = 0
-    const bodies = operationsForImport([anIssue(7)], (issue) =>
+    const bodies = operationsForImport([anIssue(7)], REPOSITORY, (issue) =>
       anItem(`generated-${++counter}`, { title: issue.title }),
     )
 
@@ -135,6 +191,7 @@ describe('operationsForImport', () => {
     // one item and label a different, non-existent one.
     expect(project.items).toHaveLength(1)
     expect(issueNumberOf(project.items[0]!)).toBe(7)
+    expect(project.items[0]!.fields[ISSUE_REPOSITORY_FIELD]).toBe(REPOSITORY)
     expect(itemById(project, 'generated-1')?.title).toBe('Issue 7')
   })
 })
@@ -163,7 +220,8 @@ describe('operationsForSync', () => {
   function importing(issues: readonly RemoteIssue[]) {
     const project = { ...projectWith(), key: 'SHR', nextRef: 3 }
     const runtime = ports()
-    const bodies = operationsForSync(project, planIssueSync(project, issues, DONE), (issue) =>
+    const plan = planIssueSync(project, issues, DONE, REPOSITORY)
+    const bodies = operationsForSync(project, plan, (issue) =>
       newItem(project, runtime, { title: issue.title }),
     )
     return reduceOperations([

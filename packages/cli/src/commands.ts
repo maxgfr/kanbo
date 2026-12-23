@@ -50,6 +50,7 @@ import {
   tokenSet,
   hasStoredToken,
   syncNow,
+  issueLink,
   issuesReconcile,
   pullRequests,
   velocities,
@@ -57,7 +58,13 @@ import {
   type PatchSpec,
 } from '@kanbo/workspace'
 import { KanboError } from '@kanbo/workspace'
-import { type StatusCategory, byOrder, exportCsv, exportJson } from '@kanbo/core'
+import {
+  type StatusCategory,
+  byOrder,
+  exportCsv,
+  exportJson,
+  unconfirmedNotice,
+} from '@kanbo/core'
 
 import { readFile, stat, writeFile } from 'node:fs/promises'
 
@@ -1224,11 +1231,38 @@ export const COMMANDS: Record<string, Command> = {
 
   issues: {
     group: 'forge',
-    usage: 'issues [--apply]',
+    usage: 'issues [--apply]   ·   issues same <ref…>   ·   issues other <ref…>',
     summary: 'reconcile the board with the forge, showing the plan first',
     async run(context) {
+      const [answer, ...refs] = context.args
+      if (answer !== undefined) {
+        if ((answer !== 'same' && answer !== 'other') || refs.length === 0) {
+          throw new KanboError(`Usage: kanbo ${this.usage}`)
+        }
+        const { result } = await issueLink(context.workspace, refs, answer === 'same')
+        emit(context, result, () => {
+          for (const { ref, number, linked } of result) {
+            context.out(
+              linked
+                ? `${ref} mirrors issue #${number} of this repository.`
+                : `${ref} no longer mirrors an issue.`,
+            )
+          }
+        })
+        return
+      }
+
       const apply = context.flags.has('apply')
       const { result } = await issuesReconcile(context.workspace, apply)
+      const explainDoubt = () => {
+        const doubt = unconfirmedNotice(result.plan)
+        if (doubt === null) return
+        context.out(doubt)
+        for (const { item, issue } of result.plan.unconfirmed) {
+          context.out(`  ?       ${pad(item.ref, 10)} ${item.title} = #${issue.number} ${issue.title}`)
+        }
+        context.out('Say which with `kanbo issues same <ref…>` or `kanbo issues other <ref…>`.')
+      }
 
       emit(context, result, () => {
         if (!apply) {
@@ -1244,6 +1278,7 @@ export const COMMANDS: Record<string, Command> = {
           for (const push of result.plan.toPush) {
             context.out(`  push    ${pad(push.item.ref, 10)} → #${push.number} ${push.state}`)
           }
+          explainDoubt()
           context.out('')
           context.out('Nothing was written. Run it again with --apply.')
           return
@@ -1251,6 +1286,7 @@ export const COMMANDS: Record<string, Command> = {
         context.out(
           `Imported ${result.imported}, updated ${result.updated}, pushed ${result.pushed}.`,
         )
+        explainDoubt()
       })
     },
   },
