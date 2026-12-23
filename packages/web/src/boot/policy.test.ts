@@ -35,11 +35,13 @@ const at = (pathname: string, hash = '') => ({ pathname, hash }) as unknown as L
 
 describe('documentUrlFor', () => {
   it('goes to the connected document from the same directory', () => {
+    expect(documentUrlFor('connected', at('/'))).toBe('/connect.html')
     expect(documentUrlFor('connected', at('/kanbo/'))).toBe('/kanbo/connect.html')
     expect(documentUrlFor('connected', at('/kanbo/connect.html'))).toBe('/kanbo/connect.html')
   })
 
   it('goes back to the directory for local, not to index.html', () => {
+    expect(documentUrlFor('local', at('/connect.html'))).toBe('/')
     expect(documentUrlFor('local', at('/kanbo/connect.html'))).toBe('/kanbo/')
   })
 

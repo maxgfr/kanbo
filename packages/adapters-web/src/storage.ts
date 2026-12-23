@@ -160,10 +160,10 @@ export function browserStorage(): Storage {
  * promise the settings screen makes — after this, a forensic look at the
  * profile finds no Kanbo database, not an empty one.
  *
- * Only Kanbo's own, though. GitHub Pages serves every project of the account
- * from one origin, so localStorage, sessionStorage, the caches and service
- * worker registrations are shared with dozens of unrelated apps: clearing them
- * wholesale would erase their data too. Everything here is picked by name —
+ * Only Kanbo's own, though. Published under a folder, as Kanbo itself was at its
+ * first address, the origin is shared with unrelated apps, and so are its
+ * localStorage, sessionStorage, caches and service worker registrations:
+ * clearing them wholesale would erase their data too. Everything here is picked by name —
  * our databases, the `kanbo.` keys, our own caches, and a worker only if
  * its scope is this app's own path.
  */

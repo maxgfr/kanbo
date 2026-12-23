@@ -14,7 +14,7 @@ Installed globally (`npm i -g kanbo-board`) the command is just `kanbo`.
 There is no server, no account and no database. A project is an append-only log
 of operations in a directory on your machine (`~/.kanbo`, or wherever
 `KANBO_HOME` points). The same log drives a browser UI at
-[maxgfr.github.io/kanbo](https://maxgfr.github.io/kanbo/), the `kanbo` command,
+[kanbo.maxgfr.fr](https://kanbo.maxgfr.fr/), the `kanbo` command,
 and an MCP server for coding agents.
 
 `kanbo-board help` lists everything. Anything that reads takes `--json`.

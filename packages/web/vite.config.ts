@@ -121,8 +121,8 @@ function contentSecurityPolicy(): Plugin {
 }
 
 export default defineConfig({
-  // GitHub Pages serves the app from /kanbo/; Docker and dev serve it from the
-  // root. The workflow sets this, so the default stays correct everywhere else.
+  // The site, Docker and dev all serve the app from the root. Set KANBO_BASE to
+  // publish it under a folder, such as `/kanbo/`.
   base: process.env.KANBO_BASE ?? '/',
   plugins: [react(), contentSecurityPolicy()],
   build: {

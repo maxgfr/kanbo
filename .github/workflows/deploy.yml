@@ -51,13 +51,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # GitHub Pages serves this repo from /kanbo/.
       - run: pnpm build
-        env:
-          KANBO_BASE: /kanbo/
       # Run again despite `verify` above, because this build is a different one:
-      # it carries KANBO_BASE, and the artifact that gets deployed is the one
-      # whose policies have to be checked.
+      # the artifact that gets deployed is the one whose policies have to be
+      # checked.
       # check:network now asserts things about the published bins too, so they
       # have to exist before it runs.
       - run: pnpm build:dist
