@@ -59,6 +59,40 @@ const LINK: Shape = { type: text, itemId: id }
 const fieldValue: Check = (value) =>
   value === null || text(value) || number(value) || flag(value) || listOf(text)(value)
 
+/**
+ * What a patch must not carry, because the board derives it or another kind of
+ * operation owns it. The reducer copies a patch as it stands, so `items: []` in
+ * one that renames the project would empty the board, and `fields: null` in one
+ * that renames a card would stop the next edit of a field.
+ *
+ * Kanbo has never written any of these in a patch. Other names it does not know
+ * may come from a newer version, and are still carried.
+ */
+const NOT_OF_PROJECT = [
+  'id',
+  'schemaVersion',
+  'nextRef',
+  'statuses',
+  'fields',
+  'items',
+  'iterations',
+  'milestones',
+  'labels',
+  'members',
+  'comments',
+]
+const NOT_OF_ITEM = [
+  'id',
+  'ref',
+  'statusId',
+  'links',
+  'fields',
+  'createdAt',
+  'updatedAt',
+  'startedAt',
+  'completedAt',
+]
+
 const SETTABLE: Shape = {
   title: text,
   description: text,
@@ -94,13 +128,13 @@ const META: Shape = { id, deviceId: id, lamport: counter, at: instant, kind: tex
 type Payload = {
   readonly values?: Shape
   readonly entity?: readonly [name: string, shape: Shape]
-  readonly patch?: Shape
+  readonly patch?: readonly [shape: Shape, refused: readonly string[]]
 }
 
 const PAYLOADS: Readonly<Record<OperationKind, Payload>> = {
-  'project.set': { patch: { name: text, description: text, key: text } },
+  'project.set': { patch: [{ name: text, description: text, key: text }, NOT_OF_PROJECT] },
   'item.create': { entity: ['item', ITEM] },
-  'item.set': { values: { itemId: id }, patch: SETTABLE },
+  'item.set': { values: { itemId: id }, patch: [SETTABLE, NOT_OF_ITEM] },
   'item.move': { values: { itemId: id, statusId: id, order: text } },
   'item.setField': { values: { itemId: id, fieldId: id, value: fieldValue } },
   'item.link': { values: { itemId: id }, entity: ['link', LINK] },
@@ -177,8 +211,15 @@ export function flawIn(value: unknown): string | null {
   return (
     (values ? misshapen(operation, values) : null) ??
     (entity ? misshapen(operation[entity[0]], entity[1], entity[0]) : null) ??
-    (patch ? misshapen(operation['patch'], patch, 'patch', true) : null)
+    (patch ? flawInPatch(operation['patch'], ...patch) : null)
   )
+}
+
+function flawInPatch(value: unknown, shape: Shape, refused: readonly string[]): string | null {
+  const flaw = misshapen(value, shape, 'patch', true)
+  if (flaw !== null) return flaw
+  const intruder = refused.find((key) => Object.hasOwn(value as object, key))
+  return intruder === undefined ? null : `patch.${intruder}`
 }
 
 export function isOperation(value: unknown): value is Operation {

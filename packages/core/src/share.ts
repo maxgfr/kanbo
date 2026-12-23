@@ -170,10 +170,11 @@ function isSharedBoard(record: Record<string, unknown>): boolean {
   if (project === null || typeof record['note'] !== 'string') return false
 
   const meta = { id: 'share', deviceId: 'share', lamport: 0, at: record['sharedAt'] }
+  const { name, description, key } = project
   const every = (list: unknown, kind: string, name: string) =>
     Array.isArray(list) && list.every((entry) => flawIn({ ...meta, kind, [name]: entry }) === null)
   return (
-    flawIn({ ...meta, kind: 'project.set', patch: project }) === null &&
+    flawIn({ ...meta, kind: 'project.set', patch: { name, description, key } }) === null &&
     every(project['statuses'], 'status.upsert', 'status') &&
     every(project['items'], 'item.create', 'item')
   )

@@ -75,6 +75,14 @@ describe('a damaged export', () => {
     ['an item without a title', { ...created, item: { ...anItem('1'), title: undefined } }],
     ['labels that are not a list', { ...created, item: { ...anItem('1'), labels: 'red' } }],
     ['a patch that is missing', { ...op('a', 12, { kind: 'item.delete', itemId: '1' }), kind: 'item.set' }],
+    [
+      'a project change that replaces every card',
+      op('a', 12, { kind: 'project.set', patch: { name: 'New', ...{ items: [] } } }),
+    ],
+    [
+      'a card change that replaces its links',
+      op('a', 12, { kind: 'item.set', itemId: '1', patch: { title: 'New', ...{ links: null } } }),
+    ],
     ['a column without a place', { ...log[0], status: { id: 's', name: 'S' } }],
   ])('is refused as a whole for %s', (_, damaged) => {
     expect(() => importJson(file(...log, damaged))).toThrow(ImportError)
@@ -82,6 +90,11 @@ describe('a damaged export', () => {
 
   it('says which operation it is', () => {
     expect(() => importJson(file(created, { ...created, id: '' }))).toThrow(/operation 2/)
+  })
+
+  it('is not one that holds a setting this version does not know', () => {
+    const newer = op('a', 12, { kind: 'project.set', patch: { name: 'N', ...{ icon: 'x' } } })
+    expect(importJson(file(...log, newer))).toHaveLength(log.length + 1)
   })
 
   it('is not one that holds a kind this version does not know', () => {
