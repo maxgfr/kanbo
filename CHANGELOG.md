@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.10](https://github.com/maxgfr/kanbo/compare/v0.4.9...v0.4.10) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** start on the title of a new item ([1105948](https://github.com/maxgfr/kanbo/commit/11059482ec95fd6e96246576733d7360e8075939))
+
 ## [0.4.9](https://github.com/maxgfr/kanbo/compare/v0.4.8...v0.4.9) (2026-12-23)
 
 
