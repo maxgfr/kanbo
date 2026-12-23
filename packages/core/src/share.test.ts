@@ -76,6 +76,17 @@ describe('parsePayload', () => {
     expect(() => parsePayload('{"hello":"world"}')).toThrow(ShareError)
   })
 
+  it.each([
+    ['no project', { project: null }],
+    ['no columns', { project: { ...project, statuses: undefined } }],
+    ['an item without a title', { project: { ...project, items: [{ id: '1' }] } }],
+    ['a date that is none', { sharedAt: 1e20 }],
+    ['a note that is not text', { note: { a: 1 } }],
+  ])('refuses a board with %s rather than failing while it is drawn', (_, part) => {
+    const payload = JSON.stringify({ ...sharePayload(project, 'note', 5000), ...part })
+    expect(() => parsePayload(payload)).toThrow(ShareError)
+  })
+
   it('refuses a payload from a newer Kanbo rather than reading part of it', () => {
     const future = JSON.stringify({ v: 99, project: {}, sharedAt: 0, note: '' })
     expect(() => parsePayload(future)).toThrow(/newer version/)

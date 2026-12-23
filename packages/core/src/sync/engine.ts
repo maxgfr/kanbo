@@ -19,6 +19,7 @@
  * the repository's history unreadable, which is half the point of using one.
  */
 import type { Project } from '../model/types.ts'
+import { isOperation } from '../ops/check.ts'
 import { mergeLogs, operationsOf, sortOperations } from '../ops/log.ts'
 import { reduceOperations } from '../ops/reduce.ts'
 import type { Operation } from '../ops/types.ts'
@@ -80,17 +81,6 @@ export function parseLog(content: string): readonly Operation[] {
     }
   }
   return operations
-}
-
-function isOperation(value: unknown): value is Operation {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Record<string, unknown>
-  return (
-    typeof candidate['id'] === 'string' &&
-    typeof candidate['deviceId'] === 'string' &&
-    typeof candidate['lamport'] === 'number' &&
-    typeof candidate['kind'] === 'string'
-  )
 }
 
 export function parseManifest(content: string): Manifest | null {

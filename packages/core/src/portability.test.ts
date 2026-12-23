@@ -60,6 +60,36 @@ describe('importJson', () => {
   })
 })
 
+describe('a damaged export', () => {
+  const file = (...operations: unknown[]) =>
+    JSON.stringify({ kanbo: EXPORT_FORMAT, schema: 1, exportedAt: 0, operations })
+  const created = log.find((operation) => operation.kind === 'item.create')!
+
+  it.each([
+    ['an operation that is not an object', null],
+    ['an operation without an id', { ...created, id: undefined }],
+    ['a counter that is a word', { ...created, lamport: 'ten' }],
+    // Every edit made afterwards would lose to this one, for good.
+    ['a counter that nothing can come after', { ...created, lamport: 1e300 }],
+    ['a date outside of any calendar', { ...created, at: 1e20 }],
+    ['an item without a title', { ...created, item: { ...anItem('1'), title: undefined } }],
+    ['labels that are not a list', { ...created, item: { ...anItem('1'), labels: 'red' } }],
+    ['a patch that is missing', { ...op('a', 12, { kind: 'item.delete', itemId: '1' }), kind: 'item.set' }],
+    ['a column without a place', { ...log[0], status: { id: 's', name: 'S' } }],
+  ])('is refused as a whole for %s', (_, damaged) => {
+    expect(() => importJson(file(...log, damaged))).toThrow(ImportError)
+  })
+
+  it('says which operation it is', () => {
+    expect(() => importJson(file(created, { ...created, id: '' }))).toThrow(/operation 2/)
+  })
+
+  it('is not one that holds a kind this version does not know', () => {
+    const retired = { ...op('a', 12, { kind: 'item.delete', itemId: '1' }), kind: 'view.upsert' }
+    expect(importJson(file(...log, retired))).toHaveLength(log.length + 1)
+  })
+})
+
 describe('mergeImport', () => {
   it('adds rather than replaces, and stays idempotent', () => {
     const incoming = importJson(exportJson(log, 5000))
@@ -101,5 +131,31 @@ describe('exportCsv', () => {
       ]),
     )
     expect(empty).not.toContain('null')
+  })
+
+  it('quotes a title that holds a line break of any sort', () => {
+    const csvOf = (title: string) =>
+      exportCsv(
+        reduceOperations([
+          ...statusOperations(),
+          op('a', 10, { kind: 'item.create', item: anItem('2', { title }) }),
+        ]),
+      )
+    expect(csvOf('one\rtwo')).toContain('"one\rtwo"')
+  })
+
+  it('does not let a title run as a formula in a spreadsheet', () => {
+    const csvWithFormula = exportCsv(
+      reduceOperations([
+        ...statusOperations(),
+        op('a', 10, {
+          kind: 'item.create',
+          item: anItem('2', { title: '=HYPERLINK("https://example.org","Open")', estimate: -1 }),
+        }),
+      ]),
+    )
+    expect(csvWithFormula).toContain(`"'=HYPERLINK(`)
+    // A number stays a number.
+    expect(csvWithFormula).toContain(',-1,')
   })
 })

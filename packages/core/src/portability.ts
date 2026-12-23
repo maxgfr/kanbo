@@ -8,6 +8,7 @@
  * is a recording.
  */
 import type { Item, Project } from './model/types.ts'
+import { flawIn } from './ops/check.ts'
 import { mergeLogs } from './ops/log.ts'
 import type { Operation } from './ops/types.ts'
 import { SCHEMA_VERSION } from './model/types.ts'
@@ -43,7 +44,7 @@ export class ImportError extends Error {
  *
  * A file from a newer format is rejected rather than partially read: importing
  * three quarters of someone's project and calling it done is the worst
- * available outcome.
+ * available outcome. The same goes for a file with a damaged operation in it.
  */
 export function importJson(text: string): readonly Operation[] {
   let payload: unknown
@@ -69,6 +70,14 @@ export function importJson(text: string): readonly Operation[] {
   if (!Array.isArray(record['operations'])) {
     throw new ImportError('That export carries no operations.')
   }
+
+  record['operations'].forEach((operation: unknown, at) => {
+    const flaw = flawIn(operation)
+    if (flaw === null) return
+    throw new ImportError(
+      `That file is damaged: operation ${at + 1} cannot be read (${flaw}). Nothing was imported.`,
+    )
+  })
 
   return record['operations'] as readonly Operation[]
 }
@@ -101,7 +110,16 @@ const CSV_COLUMNS = [
 function csvCell(value: string): string {
   // A title containing a comma, a quote or a newline is ordinary; a CSV that
   // breaks on one is not usable for the spreadsheet people actually open it in.
-  return /[",\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+}
+
+/**
+ * A spreadsheet runs a cell that starts with one of these as a formula, and a
+ * title or a name may have been written by someone else. The apostrophe makes
+ * it text again, and is not shown.
+ */
+function words(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
 function isoOrBlank(at: number | null): string {
@@ -117,16 +135,16 @@ function nameOf(list: readonly { id: string; name: string }[], id: string | null
 export function exportCsv(project: Project): string {
   const rows = project.items.map((item: Item) =>
     [
-      item.ref,
-      item.title,
-      item.type,
-      nameOf(project.statuses, item.statusId),
-      item.priority,
+      words(item.ref),
+      words(item.title),
+      words(item.type),
+      words(nameOf(project.statuses, item.statusId)),
+      words(item.priority),
       item.estimate === null ? '' : String(item.estimate),
-      item.assignees.map((id) => nameOf(project.members, id)).join(' '),
-      item.labels.map((id) => nameOf(project.labels, id)).join(' '),
-      nameOf(project.iterations, item.iterationId),
-      nameOf(project.milestones, item.milestoneId),
+      words(item.assignees.map((id) => nameOf(project.members, id)).join(' ')),
+      words(item.labels.map((id) => nameOf(project.labels, id)).join(' ')),
+      words(nameOf(project.iterations, item.iterationId)),
+      words(nameOf(project.milestones, item.milestoneId)),
       item.dueOn ?? '',
       isoOrBlank(item.createdAt),
       isoOrBlank(item.startedAt),

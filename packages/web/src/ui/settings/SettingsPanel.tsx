@@ -1,6 +1,6 @@
-import { exportCsv, exportJson, importJson, originOf } from '@kanbo/core'
+import { exportCsv, exportJson, originOf } from '@kanbo/core'
 import { wipeEverything } from '@kanbo/adapters-web'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { documentMode, documentUrlFor } from '../../boot/policy.ts'
 import { handOver } from '../../boot/handover.ts'
@@ -16,6 +16,7 @@ import { Icon } from '../design/Icon.tsx'
 import { useDialog } from '../design/useDialog.ts'
 import { setTheme, type Theme, currentTheme } from '../theme.ts'
 import { ColumnsSection } from './ColumnsSection.tsx'
+import { ImportFile } from './ImportFile.tsx'
 import { ProjectSection } from './ProjectSection.tsx'
 import { FieldsSection, LabelsSection } from './VocabularySections.tsx'
 
@@ -513,8 +514,6 @@ function RepositorySection({
 function PortabilitySection() {
   const store = usePorts()
   const project = useProject()
-  const [message, setMessage] = useState<string | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
 
   return (
     <section className="kb-field">
@@ -539,49 +538,19 @@ function PortabilitySection() {
         <Button
           icon="table"
           onClick={() =>
-            download(`kanbo-${project.key || 'project'}.csv`, exportCsv(project), 'text/csv')
+            download(
+              `kanbo-${project.key || 'project'}.csv`,
+              // The mark in front is how a spreadsheet knows that accents and
+              // emoji are UTF-8.
+              `\uFEFF${exportCsv(project)}`,
+              'text/csv',
+            )
           }
         >
           Export CSV
         </Button>
-        <Button icon="plus" onClick={() => fileRef.current?.click()}>
-          Import
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json"
-          className="kb-visually-hidden"
-          aria-label="Import a Kanbo export"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            // Cleared so that picking the same path again fires `change` at
-            // all. Without it, someone who fixed a rejected file on disk and
-            // chose it again got nothing — not even the message updating.
-            event.target.value = ''
-            if (!file) return
-            void (async () => {
-              try {
-                // Inside the try, unlike before: a read that fails — file
-                // moved, permission gone — is a message rather than an
-                // unhandled rejection nobody sees.
-                const text = await file.text()
-                const incoming = importJson(text)
-                const before = store.getLog().length
-                await store.absorb(incoming)
-                setMessage(`Merged ${store.getLog().length - before} new operations.`)
-              } catch (error) {
-                setMessage(error instanceof Error ? error.message : 'That file could not be read.')
-              }
-            })()
-          }}
-        />
+        <ImportFile label="Import" />
       </div>
-      {message && (
-        <p className="kb-muted" style={{ margin: 0 }}>
-          {message}
-        </p>
-      )}
       <p className="kb-muted" style={{ margin: 0, fontSize: 'var(--step--1)', lineHeight: 1.6 }}>
         The JSON export is the full history, so replaying it rebuilds the board and every metric
         exactly. Importing merges — nothing is replaced, and importing the same file twice changes

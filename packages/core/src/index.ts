@@ -8,6 +8,7 @@ export * from './model/hierarchy.ts'
 export * from './order/fractional.ts'
 
 export * from './ops/types.ts'
+export * from './ops/check.ts'
 export * from './ops/log.ts'
 export * from './ops/reduce.ts'
 export * from './ops/author.ts'

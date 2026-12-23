@@ -25,6 +25,7 @@
  * an adapter, because the domain does no I/O and reaches for no global.
  */
 import type { Project } from './model/types.ts'
+import { flawIn } from './ops/check.ts'
 
 export const SHARE_VERSION = 1
 export const SHARE_ENVELOPE_VERSION = 2
@@ -147,7 +148,28 @@ export function parsePayload(json: string): SharePayload {
       `This share was made by a newer version of Kanbo (format ${String(record['v'])}). Update before opening it.`,
     )
   }
+  if (!isSharedBoard(record)) {
+    throw new ShareError('The share decrypted to something that is not a board.')
+  }
   return parsed as SharePayload
+}
+
+/**
+ * Whoever made the share chose what is in it, so what the reader is about to
+ * draw is checked the way an operation carrying the same thing would be.
+ */
+function isSharedBoard(record: Record<string, unknown>): boolean {
+  const project = record['project'] as Record<string, unknown> | null
+  if (project === null || typeof record['note'] !== 'string') return false
+
+  const meta = { id: 'share', deviceId: 'share', lamport: 0, at: record['sharedAt'] }
+  const every = (list: unknown, kind: string, name: string) =>
+    Array.isArray(list) && list.every((entry) => flawIn({ ...meta, kind, [name]: entry }) === null)
+  return (
+    flawIn({ ...meta, kind: 'project.set', patch: project }) === null &&
+    every(project['statuses'], 'status.upsert', 'status') &&
+    every(project['items'], 'item.create', 'item')
+  )
 }
 
 /* ------------------------------------------------------------- envelope */

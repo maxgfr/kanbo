@@ -5,6 +5,7 @@ import { takeHandover } from '../boot/handover.ts'
 import { readSyncSettings } from '../boot/syncSettings.ts'
 import { type DeliveryCache, deliveriesFor, refreshDelivery } from '../state/delivery.ts'
 import { createPorts, seedOperations } from '../state/store.ts'
+import { keepStorage } from '../state/keepStorage.ts'
 import { type SyncState, runSync, saveToken } from '../state/sync.ts'
 import { useDispatch, usePersistFailure, usePorts, useProject } from '../state/useStore.ts'
 import { Button } from './design/Button.tsx'
@@ -15,6 +16,7 @@ import { type Command, CommandPalette } from './palette/CommandPalette.tsx'
 import { PeopleView } from './people/PeopleView.tsx'
 import { ReleasesView } from './releases/ReleasesView.tsx'
 import { RoadmapView } from './roadmap/RoadmapView.tsx'
+import { ImportFile } from './settings/ImportFile.tsx'
 import { SettingsPanel } from './settings/SettingsPanel.tsx'
 import { Shortcuts } from './design/Shortcuts.tsx'
 import { ShareDialog } from './share/ShareDialog.tsx'
@@ -464,6 +466,7 @@ function FirstRun() {
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', width: '18rem' }}
         onSubmit={(event) => {
           event.preventDefault()
+          keepStorage()
           void dispatch(...seedOperations(createPorts(), name.trim() || 'My project', effectiveKey))
         }}
       >
@@ -499,6 +502,11 @@ function FirstRun() {
           Create the board
         </Button>
       </form>
+
+      <div className="kb-field" style={{ width: '18rem', alignItems: 'center' }}>
+        <span className="kb-muted">Or bring back a project from its JSON export.</span>
+        <ImportFile label="Open an export" />
+      </div>
 
       {connected && (
         <div

@@ -89,6 +89,12 @@ describe('serialising a log', () => {
   it('skips a line that is valid JSON but not an operation', () => {
     expect(parseLog('{"hello":"world"}')).toEqual([])
   })
+
+  it('skips an operation that would stop the board from opening', () => {
+    const good = op('a', 1, { kind: 'item.create', item: anItem('1') })
+    const bad = { ...op('a', 2, { kind: 'item.delete', itemId: '1' }), kind: 'item.create' }
+    expect(parseLog(`${JSON.stringify(bad)}\n${JSON.stringify(good)}`)).toEqual([good])
+  })
 })
 
 describe('push', () => {
