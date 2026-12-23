@@ -12,6 +12,7 @@ import { useDispatch } from '../../state/useStore.ts'
 import { BarChart, Legend, LineChart, type Series } from '../charts/Charts.tsx'
 import { Button } from '../design/Button.tsx'
 import { Icon } from '../design/Icon.tsx'
+import { amountFrom } from '../design/points.ts'
 import { SprintSetup, createIteration, fortnightAfter } from './SprintSetup.tsx'
 
 export function SprintView({
@@ -130,7 +131,7 @@ export function SprintView({
                   kind: 'iteration.upsert',
                   iteration: {
                     ...selected,
-                    capacity: event.target.value === '' ? null : Number(event.target.value),
+                    capacity: amountFrom(event.target.value),
                   },
                 })
               }

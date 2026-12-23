@@ -4,8 +4,8 @@ import {
   type Project,
   byOrder,
   changelogMarkdown,
-  isoDay,
   keyBetween,
+  localDay,
   milestoneProgress,
   shipped,
   suggestedTitle,
@@ -15,6 +15,7 @@ import { useMemo, useState } from 'react'
 import { createPorts } from '../../state/store.ts'
 import { useDispatch } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
+import { DeleteButton } from '../design/DeleteButton.tsx'
 import { COPY_REFUSED, copyText } from '../design/clipboard.ts'
 import { Icon } from '../design/Icon.tsx'
 import { Markdown } from '../design/Markdown.tsx'
@@ -62,7 +63,7 @@ export function ReleasesView({
       id: ports.random.id(),
       name: `v${project.milestones.length + 1}.0`,
       description: '',
-      dueOn: isoDay(now + 30 * DAY),
+      dueOn: localDay(now + 30 * DAY),
       order: keyBetween(last?.order ?? null, null),
     }
     await dispatch({ kind: 'milestone.upsert', milestone })
@@ -98,7 +99,7 @@ export function ReleasesView({
                 progress.total === 0 ? 0 : Math.round((progress.done / progress.total) * 100)
               const overdue =
                 milestone.dueOn !== null &&
-                milestone.dueOn < isoDay(now) &&
+                milestone.dueOn < localDay(now) &&
                 progress.done < progress.total
 
               return (
@@ -114,7 +115,7 @@ export function ReleasesView({
                     gap: 'var(--space-2)',
                   }}
                 >
-                  <div className="kb-row">
+                  <div className="kb-row" style={{ flexWrap: 'wrap' }}>
                     <input
                       className="kb-input"
                       style={{ width: 'auto', flex: 1 }}
@@ -149,11 +150,10 @@ export function ReleasesView({
                     {/* Deleting a release returns its items to no release at
                         all — the reducer clears the link rather than following
                         it. Nothing shipped is un-shipped by tidying up. */}
-                    <Button
-                      variant="quiet"
-                      icon="trash"
-                      aria-label={`Delete ${milestone.name}`}
-                      onClick={() =>
+                    <DeleteButton
+                      label={`Delete ${milestone.name}`}
+                      question={`Delete ${milestone.name}? ${progress.total} of its items stay, without a release.`}
+                      onDelete={() =>
                         void dispatch({ kind: 'milestone.delete', milestoneId: milestone.id })
                       }
                     />

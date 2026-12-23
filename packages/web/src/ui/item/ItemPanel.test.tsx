@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { type Item, defaultStatuses, itemById } from '@kanbo/core'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -164,5 +164,38 @@ describe('Escape inside the panel', () => {
     await user.keyboard('{Escape}')
 
     expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('leaving the page in the middle of a description', () => {
+  it('hands the draft over before the page is gone', async () => {
+    const { store, user } = await openPanel()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.type(screen.getByRole('textbox', { name: '' }), 'Not lost.')
+
+    window.dispatchEvent(new Event('pagehide'))
+    expect(bodyOf(store, '1')).toBe('Not lost.')
+  })
+})
+
+describe('deleting an item', () => {
+  it('waits for a second press, and says what goes with it', async () => {
+    const { store, onClose, user } = await openPanel()
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(itemById(store.getProject(), '1')).not.toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/APL-1 .*comments/)
+
+    await user.click(screen.getByRole('button', { name: 'Yes, delete' }))
+    expect(itemById(store.getProject(), '1')).toBeNull()
+    expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('the points of an item', () => {
+  it('cannot be less than nothing', async () => {
+    const { store } = await openPanel()
+    fireEvent.change(screen.getByLabelText('Points'), { target: { value: '-3' } })
+    expect(itemById(store.getProject(), '1')?.estimate).toBe(0)
   })
 })

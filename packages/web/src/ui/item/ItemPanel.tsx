@@ -8,6 +8,7 @@ import {
   blockedBy,
   itemById,
   linkClosesCycle,
+  localDay,
   mirrorLink,
   statusById,
 } from '@kanbo/core'
@@ -16,8 +17,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPorts } from '../../state/store.ts'
 import { useDispatch } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
+import { DeleteButton } from '../design/DeleteButton.tsx'
 import { Icon } from '../design/Icon.tsx'
 import { Markdown } from '../design/Markdown.tsx'
+import { amountFrom } from '../design/points.ts'
 import { useDialog } from '../design/useDialog.ts'
 import { ItemComments } from './ItemComments.tsx'
 import { ItemFields } from './ItemFields.tsx'
@@ -63,6 +66,20 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
     if (!held) return
     void dispatch({ kind: 'item.set', itemId: held.itemId, patch: { description: held.body } })
   }, [dispatch])
+
+  // Leaving the page removes nothing, so nothing blurs and nothing unmounts:
+  // the draft has to be handed over here to be in the write the page ends on.
+  useEffect(() => {
+    const leaving = () => flush()
+    window.addEventListener('beforeunload', leaving, { capture: true })
+    window.addEventListener('pagehide', leaving, { capture: true })
+    document.addEventListener('visibilitychange', leaving, { capture: true })
+    return () => {
+      window.removeEventListener('beforeunload', leaving, { capture: true })
+      window.removeEventListener('pagehide', leaving, { capture: true })
+      document.removeEventListener('visibilitychange', leaving, { capture: true })
+    }
+  }, [flush])
 
   // Changing item mid-edit must commit to the item being left, not carry its
   // text onto the next one — which is what a shared draft with no reset did.
@@ -183,12 +200,11 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
                 className="kb-input data"
                 type="number"
                 min={0}
-                inputMode="numeric"
+                step="any"
+                inputMode="decimal"
                 value={item.estimate ?? ''}
                 placeholder="—"
-                onChange={(event) =>
-                  set({ estimate: event.target.value === '' ? null : Number(event.target.value) })
-                }
+                onChange={(event) => set({ estimate: amountFrom(event.target.value) })}
               />
             </div>
             <div className="kb-field">
@@ -295,17 +311,20 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
 
           <LinksEditor project={project} item={item} />
 
-          <ItemComments project={project} itemId={item.id} />
+          <ItemComments key={item.id} project={project} itemId={item.id} />
 
           <ItemHistory project={project} itemId={item.id} />
 
-          <div className="kb-row" style={{ marginTop: 'auto', paddingTop: 'var(--space-4)' }}>
+          <div
+            className="kb-row"
+            style={{ marginTop: 'auto', paddingTop: 'var(--space-4)', flexWrap: 'wrap' }}
+          >
             <span className="kb-muted data" style={{ fontSize: 'var(--step--1)' }}>
               {item.startedAt
-                ? `Started ${new Date(item.startedAt).toISOString().slice(0, 10)}`
+                ? `Started ${localDay(item.startedAt)}`
                 : 'Not started'}
               {item.completedAt
-                ? ` · Completed ${new Date(item.completedAt).toISOString().slice(0, 10)}`
+                ? ` · Completed ${localDay(item.completedAt)}`
                 : ''}
             </span>
             <span className="kb-spacer" />
@@ -321,16 +340,15 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
             >
               {item.archived ? 'Unarchive' : 'Archive'}
             </Button>
-            <Button
-              variant="danger"
-              icon="trash"
-              onClick={() => {
+            <DeleteButton
+              question={`Delete ${item.ref} for good, with its comments? Archiving keeps both.`}
+              onDelete={() => {
                 void dispatch({ kind: 'item.delete', itemId: item.id })
                 onClose()
               }}
             >
               Delete
-            </Button>
+            </DeleteButton>
           </div>
         </div>
       </aside>

@@ -20,6 +20,7 @@ import { useMemo, useState } from 'react'
 
 import { useDispatch } from '../../state/useStore.ts'
 import { Icon } from '../design/Icon.tsx'
+import { amountFrom } from '../design/points.ts'
 import { StatusChip, signalForCategory } from '../design/StatusChip.tsx'
 
 type RowProps = {
@@ -96,6 +97,7 @@ function Row({ project, item, onOpen }: RowProps) {
         className="kb-input data"
         type="number"
         min={0}
+        step="any"
         style={{ width: '4rem' }}
         value={item.estimate ?? ''}
         placeholder="—"
@@ -104,7 +106,7 @@ function Row({ project, item, onOpen }: RowProps) {
           void dispatch({
             kind: 'item.set',
             itemId: item.id,
-            patch: { estimate: event.target.value === '' ? null : Number(event.target.value) },
+            patch: { estimate: amountFrom(event.target.value) },
           })
         }
       />

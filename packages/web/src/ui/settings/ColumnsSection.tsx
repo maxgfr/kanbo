@@ -44,6 +44,7 @@ import { createPorts } from '../../state/store.ts'
 import { useDispatch, useProject } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
 import { Icon } from '../design/Icon.tsx'
+import { amountFrom } from '../design/points.ts'
 
 const CATEGORIES: readonly (readonly [StatusCategory, string])[] = [
   ['todo', 'To do'],
@@ -271,7 +272,7 @@ function ColumnRow({
           placeholder="WIP"
           aria-label={`WIP limit for ${status.name}`}
           onChange={(event) =>
-            update({ wipLimit: event.target.value === '' ? null : Number(event.target.value) })
+            update({ wipLimit: amountFrom(event.target.value) })
           }
         />
 

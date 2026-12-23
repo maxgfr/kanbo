@@ -16,7 +16,17 @@ import { useState } from 'react'
 import { createPorts } from '../../state/store.ts'
 import { useDispatch } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
+import { DeleteButton } from '../design/DeleteButton.tsx'
+import { localMinute } from '../design/dates.ts'
 import { Markdown } from '../design/Markdown.tsx'
+
+/**
+ * Comments begun and not posted, by item.
+ *
+ * Escape and a click beside the panel both close it, and neither says "throw
+ * away what I was writing". It is still there when the item is opened again.
+ */
+const drafts = new Map<string, string>()
 
 export function ItemComments({
   project,
@@ -26,7 +36,13 @@ export function ItemComments({
   readonly itemId: string
 }) {
   const dispatch = useDispatch()
-  const [draft, setDraft] = useState('')
+  const [draft, setHeld] = useState(() => drafts.get(itemId) ?? '')
+
+  function setDraft(text: string) {
+    setHeld(text)
+    if (text === '') drafts.delete(itemId)
+    else drafts.set(itemId, text)
+  }
 
   const thread = project.comments
     .filter((comment) => comment.itemId === itemId)
@@ -54,16 +70,15 @@ export function ItemComments({
 
       {thread.map((comment) => (
         <article key={comment.id} className="kb-comment">
-          <div className="kb-row">
+          <div className="kb-row" style={{ flexWrap: 'wrap' }}>
             <span className="kb-muted data" style={{ fontSize: 'var(--step--1)' }}>
-              {new Date(comment.createdAt).toISOString().slice(0, 16).replace('T', ' ')}
+              {localMinute(comment.createdAt)}
             </span>
             <span className="kb-spacer" />
-            <Button
-              variant="quiet"
-              icon="trash"
-              aria-label="Delete this comment"
-              onClick={() => void dispatch({ kind: 'comment.delete', commentId: comment.id })}
+            <DeleteButton
+              label="Delete this comment"
+              question="Delete this comment for good?"
+              onDelete={() => void dispatch({ kind: 'comment.delete', commentId: comment.id })}
             />
           </div>
           <Markdown source={comment.body} />

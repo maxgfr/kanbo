@@ -6,6 +6,7 @@ import { readMeId, writeMeId } from '../../state/identity.ts'
 import { createPorts } from '../../state/store.ts'
 import { useDispatch } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
+import { DeleteButton } from '../design/DeleteButton.tsx'
 import { Icon } from '../design/Icon.tsx'
 
 /**
@@ -161,11 +162,10 @@ export function PeopleView({
                     >
                       {me === member.id ? "That's me" : 'This is me'}
                     </Button>
-                    <Button
-                      variant="quiet"
-                      icon="trash"
-                      aria-label={`Remove ${member.name}`}
-                      onClick={() => {
+                    <DeleteButton
+                      label={`Remove ${member.name}`}
+                      question={`Remove ${member.name}? Their ${row.open.length} open items stay, unassigned.`}
+                      onDelete={() => {
                         if (me === member.id) claim(null)
                         void dispatch({ kind: 'member.delete', memberId: member.id })
                       }}

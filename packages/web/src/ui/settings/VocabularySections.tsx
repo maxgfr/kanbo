@@ -17,6 +17,7 @@ import { type ReactNode, useState } from 'react'
 import { createPorts } from '../../state/store.ts'
 import { useDispatch, useProject } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
+import { DeleteButton } from '../design/DeleteButton.tsx'
 
 const FIELD_TYPES: readonly FieldType[] = [
   'text',
@@ -128,11 +129,10 @@ export function LabelsSection() {
           <span className="kb-muted data">
             {project.items.filter((item) => item.labels.includes(label.id)).length}
           </span>
-          <Button
-            variant="quiet"
-            icon="trash"
-            aria-label={`Delete the ${label.name} label`}
-            onClick={() => void dispatch({ kind: 'label.delete', labelId: label.id })}
+          <DeleteButton
+            label={`Delete the ${label.name} label`}
+            question={`Delete ${label.name}? Every item that has it loses it.`}
+            onDelete={() => void dispatch({ kind: 'label.delete', labelId: label.id })}
           />
         </Row>
       ))}

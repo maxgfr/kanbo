@@ -14,6 +14,7 @@ import { useDispatch } from '../../state/useStore.ts'
 import { isOverdue } from '../board/Card.tsx'
 import { Button } from '../design/Button.tsx'
 import { Icon } from '../design/Icon.tsx'
+import { amountFrom } from '../design/points.ts'
 import { StatusChip, signalForCategory } from '../design/StatusChip.tsx'
 
 /**
@@ -239,6 +240,7 @@ function Row({
         className="kb-input data kb-list__points"
         type="number"
         min={0}
+        step="any"
         value={item.estimate ?? ''}
         placeholder="—"
         aria-label={`Points for ${item.ref}`}
@@ -246,7 +248,7 @@ function Row({
           void dispatch({
             kind: 'item.set',
             itemId: item.id,
-            patch: { estimate: event.target.value === '' ? null : Number(event.target.value) },
+            patch: { estimate: amountFrom(event.target.value) },
           })
         }
       />
