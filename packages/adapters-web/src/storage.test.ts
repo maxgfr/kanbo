@@ -53,6 +53,17 @@ describe('wipeEverything', () => {
     expect(sessionStorage.getItem('other-app')).toBe('1')
   })
 
+  it('leaves alone the cache of an app whose name begins like ours', async () => {
+    fakeIndexedDb()
+    const removed: string[] = []
+    vi.stubGlobal('caches', {
+      keys: async () => ['kanboard-offline-v1', 'kanbo-of-somebody-else'],
+      delete: async (name: string) => removed.push(name) > 0,
+    })
+    await wipeEverything()
+    expect(removed).toEqual([])
+  })
+
   it('leaves other apps’ caches and service workers alone', async () => {
     fakeIndexedDb()
     const removedCaches: string[] = []

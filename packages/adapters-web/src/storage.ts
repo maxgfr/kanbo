@@ -166,11 +166,17 @@ export function browserStorage(): Storage {
  * from one origin, so localStorage, sessionStorage, the caches and service
  * worker registrations are shared with dozens of unrelated apps: clearing them
  * wholesale would erase their data too. Everything here is picked by name —
- * our databases, the `kanbo.` keys, caches named after us, and a worker only if
+ * our databases, the `kanbo.` keys, our own caches, and a worker only if
  * its scope is this app's own path.
  */
 // `kanbo-sealed` holds the sealed token; `kanbo-keys` the key of the version before it.
 export const KANBO_DATABASES = [DATABASE, 'kanbo-sealed', 'kanbo-keys'] as const
+/**
+ * Named one by one, like the databases: another app of the same origin may well
+ * have a name that begins like ours. No version so far has opened a cache; one
+ * that does adds its name here.
+ */
+const KANBO_CACHES: readonly string[] = ['kanbo-assets']
 const KEY_PREFIX = 'kanbo.'
 
 function deleteDatabase(name: string): Promise<void> {
@@ -207,7 +213,7 @@ export async function wipeEverything(): Promise<void> {
   if ('caches' in globalThis) {
     const names = await caches.keys()
     await Promise.all(
-      names.filter((name) => name.startsWith('kanbo')).map((name) => caches.delete(name)),
+      names.filter((name) => KANBO_CACHES.includes(name)).map((name) => caches.delete(name)),
     )
   }
 
