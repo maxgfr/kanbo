@@ -145,7 +145,10 @@ describe('an issue number from another repository', () => {
   const open = anIssue(1, { updatedAt: 1000 })
 
   it('never closes the issue that has the same number here', () => {
-    const project = finished({ [ISSUE_FIELD]: 1, [ISSUE_REPOSITORY_FIELD]: OTHER }, 'Something else')
+    const project = finished(
+      { [ISSUE_FIELD]: 1, [ISSUE_REPOSITORY_FIELD]: OTHER },
+      'Something else',
+    )
     const plan = planIssueSync(project, [open], DONE, REPOSITORY)
     // Two different issues, so this one becomes a card of its own.
     expect(plan).toEqual({ ...NOTHING, toCreate: [open] })

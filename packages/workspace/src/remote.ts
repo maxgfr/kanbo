@@ -265,9 +265,7 @@ export async function issueLink(
 
   const after = await workspace.commit(
     ...cards.flatMap(({ item, number }) =>
-      same
-        ? operationsForLink(item.id, number, provider.repository)
-        : operationsForUnlink(item.id),
+      same ? operationsForLink(item.id, number, provider.repository) : operationsForUnlink(item.id),
     ),
   )
   return {

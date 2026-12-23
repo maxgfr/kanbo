@@ -288,7 +288,9 @@ export function SettingsPanel({ onClose, announceMode = false }: SettingsPanelPr
                 <Button
                   variant="danger"
                   icon="trash"
-                  onClick={() => void store.wipe(wipeEverything).finally(() => window.location.reload())}
+                  onClick={() =>
+                    void store.wipe(wipeEverything).finally(() => window.location.reload())
+                  }
                 >
                   Erase permanently
                 </Button>

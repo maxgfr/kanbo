@@ -1260,7 +1260,9 @@ export const COMMANDS: Record<string, Command> = {
         if (doubt === null) return
         context.out(doubt)
         for (const { item, issue } of result.plan.unconfirmed) {
-          context.out(`  ?       ${pad(item.ref, 10)} ${item.title} = #${issue.number} ${issue.title}`)
+          context.out(
+            `  ?       ${pad(item.ref, 10)} ${item.title} = #${issue.number} ${issue.title}`,
+          )
         }
         context.out('Say which with `kanbo issues same <ref…>` or `kanbo issues other <ref…>`.')
       }

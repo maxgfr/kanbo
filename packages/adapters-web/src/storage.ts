@@ -104,9 +104,7 @@ export function browserStorage(): Storage {
 
   return {
     async get(key) {
-      return bytesOf(
-        await run<unknown>(await connection(), 'readonly', (store) => store.get(key)),
-      )
+      return bytesOf(await run<unknown>(await connection(), 'readonly', (store) => store.get(key)))
     },
 
     async set(key, value) {

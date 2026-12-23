@@ -174,10 +174,7 @@ const PAYLOADS: Readonly<Record<OperationKind, Payload>> = {
   },
   'iteration.delete': { values: { iterationId: id } },
   'milestone.upsert': {
-    entity: [
-      'milestone',
-      { id, name: text, description: text, dueOn: orNull(text), order: text },
-    ],
+    entity: ['milestone', { id, name: text, description: text, dueOn: orNull(text), order: text }],
   },
   'milestone.delete': { values: { milestoneId: id } },
   'label.upsert': { entity: ['label', { id, name: text, color: text }] },

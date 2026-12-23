@@ -275,9 +275,7 @@ function ColumnRow({
           value={status.wipLimit ?? ''}
           placeholder="WIP"
           aria-label={`WIP limit for ${status.name}`}
-          onChange={(event) =>
-            update({ wipLimit: amountFrom(event.target.value) })
-          }
+          onChange={(event) => update({ wipLimit: amountFrom(event.target.value) })}
         />
 
         <Button

@@ -74,7 +74,10 @@ describe('a damaged export', () => {
     ['a date outside of any calendar', { ...created, at: 1e20 }],
     ['an item without a title', { ...created, item: { ...anItem('1'), title: undefined } }],
     ['labels that are not a list', { ...created, item: { ...anItem('1'), labels: 'red' } }],
-    ['a patch that is missing', { ...op('a', 12, { kind: 'item.delete', itemId: '1' }), kind: 'item.set' }],
+    [
+      'a patch that is missing',
+      { ...op('a', 12, { kind: 'item.delete', itemId: '1' }), kind: 'item.set' },
+    ],
     [
       'a project change that replaces every card',
       op('a', 12, { kind: 'project.set', patch: { name: 'New', ...{ items: [] } } }),

@@ -320,12 +320,8 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
             style={{ marginTop: 'auto', paddingTop: 'var(--space-4)', flexWrap: 'wrap' }}
           >
             <span className="kb-muted data" style={{ fontSize: 'var(--step--1)' }}>
-              {item.startedAt
-                ? `Started ${localDay(item.startedAt)}`
-                : 'Not started'}
-              {item.completedAt
-                ? ` · Completed ${localDay(item.completedAt)}`
-                : ''}
+              {item.startedAt ? `Started ${localDay(item.startedAt)}` : 'Not started'}
+              {item.completedAt ? ` · Completed ${localDay(item.completedAt)}` : ''}
             </span>
             <span className="kb-spacer" />
             {/* Archiving is the answer most of the time: the board stops showing
