@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { defaultStatuses } from '@kanbo/core'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -59,6 +59,40 @@ async function openSettings() {
   )
   return { store, onClose, user: userEvent.setup() }
 }
+
+describe('settings changed in another tab while the panel is open', () => {
+  const here = {
+    mode: 'connected' as const,
+    forge: 'github' as const,
+    remoteUrl: 'https://api.github.com',
+    repository: 'acme/board',
+    branch: 'main',
+  }
+  /** What the browser tells this tab once the other one has written. */
+  const elsewhere = (settings: Parameters<typeof writeSyncSettings>[0]) =>
+    act(() => {
+      writeSyncSettings(settings)
+      window.dispatchEvent(new StorageEvent('storage', { key: 'kanbo.sync' }))
+    })
+
+  it('are not undone by the next change here', async () => {
+    writeSyncSettings(here)
+    const { user } = await openSettings()
+    elsewhere({ ...here, repository: 'acme/other' })
+    await user.type(screen.getByLabelText('Branch'), '2')
+    expect(readSyncSettings()).toEqual({ ...here, repository: 'acme/other', branch: 'main2' })
+  })
+
+  it('include the address of the forge, which leaving the field would write back', async () => {
+    writeSyncSettings(here)
+    const { user } = await openSettings()
+    const gitlab = { ...here, forge: 'gitlab' as const, remoteUrl: 'https://gitlab.com/api/v4' }
+    elsewhere(gitlab)
+    await user.click(screen.getByLabelText('Forge API'))
+    await user.tab()
+    expect(readSyncSettings()).toEqual(gitlab)
+  })
+})
 
 describe('switching mode', () => {
   it('goes straight to the other document rather than reloading this one', async () => {

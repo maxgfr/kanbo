@@ -9,7 +9,7 @@ import type { SyncMode } from '@kanbo/core/policy'
  * and holds nothing secret: a mode and the base URL of a git forge. The access
  * token is a different matter entirely and is kept encrypted in the vault.
  */
-const KEY = 'kanbo.sync'
+export const SYNC_SETTINGS_KEY = 'kanbo.sync'
 
 export type ForgeKind = 'github' | 'gitlab'
 
@@ -46,7 +46,7 @@ function isSyncSettings(value: unknown): value is SyncSettings {
  */
 export function readSyncSettings(): SyncSettings {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(SYNC_SETTINGS_KEY)
     if (raw === null) return LOCAL_ONLY
     const parsed: unknown = JSON.parse(raw)
     // Fields added after a version someone already has are filled from the
@@ -64,7 +64,7 @@ export function readSyncSettings(): SyncSettings {
  */
 export function writeSyncSettings(settings: SyncSettings): SyncSettings {
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings))
+    localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify(settings))
   } catch {
     // Ignored: the read below reports the truth either way.
   }

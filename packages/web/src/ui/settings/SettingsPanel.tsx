@@ -8,7 +8,12 @@ import { type IssueSyncReport, syncIssues } from '../../state/issues.ts'
 import { FORGE_DEFAULTS } from '../../state/sync.ts'
 import { type SyncState, hasToken, runSync, saveToken } from '../../state/sync.ts'
 import { usePorts, useProject } from '../../state/useStore.ts'
-import { type SyncSettings, readSyncSettings, writeSyncSettings } from '../../boot/syncSettings.ts'
+import {
+  SYNC_SETTINGS_KEY,
+  type SyncSettings,
+  readSyncSettings,
+  writeSyncSettings,
+} from '../../boot/syncSettings.ts'
 import { probe } from '../../net/transport.ts'
 import { Button } from '../design/Button.tsx'
 import { download } from '../design/download.ts'
@@ -63,6 +68,22 @@ export function SettingsPanel({ onClose, announceMode = false }: SettingsPanelPr
     document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ??
     ''
   const connectSrc = effective.split('; ').find((d) => d.startsWith('connect-src')) ?? 'unknown'
+
+  // Every change here writes the whole record. Without this, the first one after
+  // another tab changed the repository, or went back to local mode, undid that.
+  useEffect(() => {
+    const follow = (event: StorageEvent) => {
+      if (event.key !== SYNC_SETTINGS_KEY) return
+      const stored = readSyncSettings()
+      setSettings(stored)
+      // An address being typed stays, unless there is a new one.
+      if (stored.remoteUrl !== null && stored.remoteUrl !== settings.remoteUrl) {
+        setRemoteDraft(stored.remoteUrl)
+      }
+    }
+    window.addEventListener('storage', follow)
+    return () => window.removeEventListener('storage', follow)
+  }, [settings.remoteUrl])
 
   function update(patch: Partial<SyncSettings>) {
     setSettings(writeSyncSettings({ ...settings, ...patch }))
