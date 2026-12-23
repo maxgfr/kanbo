@@ -82,21 +82,53 @@ export type Transition = {
 /**
  * Every status change in the log, in order, resolved to a category.
  *
- * A move into a status the project no longer has is skipped rather than
- * guessed at: a deleted column should not silently be counted as work in
- * progress.
+ * A column that was deleted later still counts for the days it was there, and
+ * its cards change category on the day it went: tidying a column away does not
+ * rewrite what the team did before. A move into a column that does not exist at
+ * that point is skipped, as it is when the board itself is replayed.
  */
 export function transitions(project: Project, log: readonly Operation[]): readonly Transition[] {
-  const categories = new Map(project.statuses.map((status) => [status.id, status.category]))
+  const operations = sortOperations(log)
+  const written = operations.flatMap((entry) =>
+    entry.kind === 'status.upsert' ? [entry.status] : [],
+  )
+  // The project last: a column that is still there is read as it is now.
+  const categories = new Map(
+    [...written, ...project.statuses].map((status) => [status.id, status.category]),
+  )
+
+  const seen = new Set(written.map((status) => status.id))
+  const kept = new Set(project.statuses.map((status) => status.id))
+  const open = new Set([...kept].filter((id) => !seen.has(id)))
+  const places = new Map<string, string>()
   const found: Transition[] = []
 
-  for (const operation of sortOperations(log)) {
-    if (operation.kind === 'item.create') {
-      const category = categories.get(operation.item.statusId)
-      if (category) found.push({ itemId: operation.item.id, at: operation.at, category })
+  const place = (itemId: string, statusId: string, at: number) => {
+    places.set(itemId, statusId)
+    const category = categories.get(statusId)
+    // Made in a column somebody had deleted meanwhile: it is on no column.
+    if (!category || !(open.has(statusId) || kept.has(statusId))) return
+    found.push({ itemId, at, category })
+  }
+
+  for (const operation of operations) {
+    const { at } = operation
+    if (operation.kind === 'status.upsert') {
+      open.add(operation.status.id)
+    } else if (operation.kind === 'status.delete') {
+      if (!open.has(operation.moveToId)) continue
+      open.delete(operation.statusId)
+      for (const [itemId, statusId] of places) {
+        if (statusId === operation.statusId) place(itemId, operation.moveToId, at)
+      }
+    } else if (operation.kind === 'item.create') {
+      if (!places.has(operation.item.id)) place(operation.item.id, operation.item.statusId, at)
     } else if (operation.kind === 'item.move') {
-      const category = categories.get(operation.statusId)
-      if (category) found.push({ itemId: operation.itemId, at: operation.at, category })
+      if (places.has(operation.itemId) && open.has(operation.statusId)) {
+        place(operation.itemId, operation.statusId, at)
+      }
+    } else if (operation.kind === 'item.delete') {
+      places.delete(operation.itemId)
     }
   }
 

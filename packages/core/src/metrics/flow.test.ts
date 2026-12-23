@@ -161,6 +161,48 @@ describe('cumulativeFlow', () => {
   })
 })
 
+describe('cumulativeFlow after a column was deleted', () => {
+  const before = [
+    ...statusOperations(),
+    op('a', 10, { kind: 'item.create', item: anItem('1') }, at(0)),
+    op('a', 11, { kind: 'item.create', item: anItem('2') }, at(0)),
+    op('a', 12, { kind: 'item.move', itemId: '1', statusId: 'review', order: 'a1' }, at(1)),
+  ]
+  const counts = (log: typeof before) =>
+    cumulativeFlow(reduceOperations(log), log, '2026-08-01', '2026-08-04').map(
+      ({ todo, inProgress, done }) => [todo, inProgress, done],
+    )
+
+  it('keeps the days before as they were, and moves the cards that day', () => {
+    const gone = op('a', 13, { kind: 'status.delete', statusId: 'review', moveToId: 'done' }, at(3))
+    expect(counts([...before, gone])).toEqual([
+      [2, 0, 0],
+      [1, 1, 0],
+      [1, 1, 0],
+      [1, 0, 1],
+    ])
+  })
+
+  it('counts a card made in it, which has no move of its own', () => {
+    const log = [
+      ...statusOperations(),
+      op('a', 10, { kind: 'item.create', item: anItem('1', { statusId: 'review' }) }, at(0)),
+      op('a', 11, { kind: 'status.delete', statusId: 'review', moveToId: 'todo' }, at(2)),
+    ]
+    expect(counts(log)).toEqual([
+      [0, 1, 0],
+      [0, 1, 0],
+      [1, 0, 0],
+      [1, 0, 0],
+    ])
+  })
+
+  it('ignores the deletion the board ignored, into a column that is not there', () => {
+    const refused = op('a', 13, { kind: 'status.delete', statusId: 'review', moveToId: 'x' }, at(2))
+    expect(counts([...before, refused])).toEqual(counts(before))
+  })
+})
+
 describe('cumulativeFlow after a deletion', () => {
   it('stops counting a card from the day it was deleted', () => {
     const log = [
