@@ -2,7 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { FIRST_KEY, byOrder, newItem } from '@kanbo/core'
+
 import { openWorkspace } from './session.ts'
+import { columnReorder } from './write-more.ts'
 import { claimMe, init, itemAssign, itemCreate, itemMove } from './write.ts'
 
 /**
@@ -104,5 +107,45 @@ describe('moving a card', () => {
 
     expect(moved.result.status.name).toBe('In Progress')
     expect(moved.workspace.log.at(-1)!.kind).toBe('item.move')
+  })
+
+  it('puts it between two cards that two devices added offline', async () => {
+    const { workspace } = await init(await openWorkspace(root), 'Apollo', 'APL')
+    const tied = ['One', 'Two', 'Three'].map((title, at) => ({
+      ...newItem(workspace.project, workspace.ports, { title }),
+      ref: `APL-${at + 1}`,
+      order: FIRST_KEY,
+    }))
+    const before = await workspace.commit(
+      ...tied.map((item) => ({ kind: 'item.create' as const, item })),
+    )
+    const [first, second, third] = before.project.items.toSorted(byOrder)
+
+    const column = before.project.statuses.find((status) => status.id === third!.statusId)!
+    const { workspace: after } = await itemMove(before, third!.ref, column.name, 1)
+    expect(after.project.items.toSorted(byOrder).map((item) => item.id)).toEqual([
+      first!.id,
+      third!.id,
+      second!.id,
+    ])
+  })
+
+  it('does the same for a column between two that share a place', async () => {
+    const { workspace } = await init(await openWorkspace(root), 'Apollo', 'APL')
+    const before = await workspace.commit(
+      ...workspace.project.statuses.map((status) => ({
+        kind: 'status.upsert' as const,
+        status: { ...status, order: FIRST_KEY },
+      })),
+    )
+    const names = before.project.statuses.toSorted(byOrder).map((status) => status.name)
+
+    const { workspace: after } = await columnReorder(before, names.at(-1)!, 1)
+    const [first, ...others] = names.slice(0, -1)
+    expect(after.project.statuses.toSorted(byOrder).map((status) => status.name)).toEqual([
+      first,
+      names.at(-1),
+      ...others,
+    ])
   })
 })

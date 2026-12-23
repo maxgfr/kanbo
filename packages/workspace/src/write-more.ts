@@ -16,7 +16,7 @@ import {
   keyBetween,
   linkClosesCycle,
   mirrorLink,
-  orderForStatusReorder,
+  statusesForReorder,
 } from '@kanbo/core'
 
 import { parseDate, parsePatch, type PatchSpec } from './patch.ts'
@@ -331,10 +331,10 @@ export async function columnReorder(
   index: number,
 ): Promise<Outcome<Status>> {
   const status = resolveStatus(workspace.project, name)
-  const order = orderForStatusReorder(workspace.project, status.id, index)
-  const moved: Status = { ...status, order }
-
-  const after = await workspace.commit({ kind: 'status.upsert', status: moved })
+  const { moved, rekeyed } = statusesForReorder(workspace.project, status, index)
+  const after = await workspace.commit(
+    ...[...rekeyed, moved].map((column) => ({ kind: 'status.upsert' as const, status: column })),
+  )
   return { workspace: after, result: moved }
 }
 

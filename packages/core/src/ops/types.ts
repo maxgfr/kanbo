@@ -54,6 +54,7 @@ export type ItemPatch = Partial<
     | 'parentId'
     | 'dueOn'
     | 'archived'
+    | 'order'
   >
 >
 

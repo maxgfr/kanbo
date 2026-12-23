@@ -106,6 +106,7 @@ const SETTABLE: Shape = {
   parentId: orNull(text),
   dueOn: orNull(text),
   archived: flag,
+  order: text,
 }
 
 const ITEM: Shape = {
@@ -113,7 +114,6 @@ const ITEM: Shape = {
   id,
   ref: text,
   statusId: text,
-  order: text,
   links: listOf(fits(LINK)),
   fields: (value) => isRecord(value) && Object.values(value).every(fieldValue),
   createdAt: instant,

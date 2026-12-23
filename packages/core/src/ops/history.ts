@@ -94,7 +94,8 @@ export function history(log: readonly Operation[]): readonly HistoryEntry[] {
           entries.push({
             ...base,
             itemId: operation.itemId,
-            change: { kind: 'field', field, from, to },
+            // A card that made room for another one was not edited.
+            change: field === 'order' ? { kind: 'reordered' } : { kind: 'field', field, from, to },
           })
         }
         break

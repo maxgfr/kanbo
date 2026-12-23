@@ -8,8 +8,8 @@
  * the injected ports so tests stay deterministic.
  */
 import { itemById } from '../model/project.ts'
-import type { Item, LinkType, Project } from '../model/types.ts'
-import { FIRST_KEY, byOrder, keyBetween } from '../order/fractional.ts'
+import type { Item, LinkType, Project, Status } from '../model/types.ts'
+import { FIRST_KEY, byOrder, keyBetween, keysBetween } from '../order/fractional.ts'
 import type { Ports } from '../ports/index.ts'
 import { nextLamport } from './log.ts'
 import type { Operation, OperationBody } from './types.ts'
@@ -99,45 +99,89 @@ export function newItem(
   }
 }
 
+type Placed = { readonly id: string; readonly order: string }
+
 /**
- * Where a card lands when dropped into `statusId` at position `index`.
+ * A key for position `index` among `others`, and new keys for whoever is in
+ * the way.
+ *
+ * Two devices adding to the top of the same column offline both compute the
+ * same key, and there is no key between two equal ones. The neighbour below
+ * takes a new key then, along with every other one tied with it: the order on
+ * screen stays the same, and the gap somebody dropped into exists.
+ */
+function makeRoom<T extends Placed>(
+  others: readonly T[],
+  index: number,
+): { readonly order: string; readonly rekeyed: readonly { of: T; order: string }[] } {
+  const clamped = Math.max(0, Math.min(index, others.length))
+  const before = clamped > 0 ? (others[clamped - 1]?.order ?? null) : null
+
+  let end = clamped
+  while (before !== null && others[end]?.order === before) end++
+  const tied = others.slice(clamped, end)
+
+  const [order = FIRST_KEY, ...rest] = keysBetween(
+    before,
+    others[end]?.order ?? null,
+    tied.length + 1,
+  )
+  return { order, rekeyed: tied.map((of, at) => ({ of, order: rest[at] ?? of.order })) }
+}
+
+/**
+ * What dropping a card into `statusId` at position `index` writes.
  *
  * The dragged card is removed from the column before the neighbours are read,
  * because otherwise dropping a card one place down would compute its new key
  * from itself and produce no movement at all.
+ *
+ * One move, nearly always. A neighbour that has to make room is given its key
+ * with `item.set` rather than a move of its own: it did not go anywhere, and a
+ * move would bring it back to this column if somebody else had just finished
+ * it, or restart its clock.
  */
-export function orderForDrop(
+export function operationsForDrop(
   project: Project,
   itemId: string,
   statusId: string,
   index: number,
-): string {
+): readonly OperationBody[] {
   const column = project.items
     .filter((item) => item.statusId === statusId && item.id !== itemId && !item.archived)
     .toSorted(byOrder)
 
-  const clamped = Math.max(0, Math.min(index, column.length))
-  const before = clamped > 0 ? (column[clamped - 1]?.order ?? null) : null
-  const after = column[clamped]?.order ?? null
-
-  return keyBetween(before, after)
+  const { order, rekeyed } = makeRoom(column, index)
+  return [
+    ...rekeyed.map(({ of, order: key }) => ({
+      kind: 'item.set' as const,
+      itemId: of.id,
+      patch: { order: key },
+    })),
+    { kind: 'item.move', itemId, statusId, order },
+  ]
 }
 
 /**
- * Where a column lands when dragged to position `index`.
+ * The columns to write when one is dragged to position `index`: that one, and
+ * any that has to make room for it.
  *
- * The same removal trick as `orderForDrop`, for the same reason: a column read
- * against a list that still contains it computes its new key from itself and
- * does not move.
+ * The same removal trick as `operationsForDrop`, for the same reason: a column
+ * read against a list that still contains it computes its new key from itself
+ * and does not move.
  */
-export function orderForStatusReorder(project: Project, statusId: string, index: number): string {
-  const others = project.statuses.filter((status) => status.id !== statusId).toSorted(byOrder)
+export function statusesForReorder(
+  project: Project,
+  status: Status,
+  index: number,
+): { readonly moved: Status; readonly rekeyed: readonly Status[] } {
+  const others = project.statuses.filter((other) => other.id !== status.id).toSorted(byOrder)
 
-  const clamped = Math.max(0, Math.min(index, others.length))
-  const before = clamped > 0 ? (others[clamped - 1]?.order ?? null) : null
-  const after = others[clamped]?.order ?? null
-
-  return keyBetween(before, after)
+  const { order, rekeyed } = makeRoom(others, index)
+  return {
+    moved: { ...status, order },
+    rekeyed: rekeyed.map(({ of, order: key }) => ({ ...of, order: key })),
+  }
 }
 
 /**

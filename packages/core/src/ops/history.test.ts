@@ -130,6 +130,13 @@ describe('historyOf', () => {
   })
 })
 
+describe('a card that made room for another', () => {
+  it('was reordered, not edited', () => {
+    const made = op('device-a', 900, { kind: 'item.set', itemId: '1', patch: { order: 'a7' } })
+    expect(history([...log, made])[0]?.change).toEqual({ kind: 'reordered' })
+  })
+})
+
 describe('activity', () => {
   it('leaves reordering out, which would otherwise bury everything else', () => {
     expect(activity(log).map((entry) => entry.change.kind)).not.toContain('reordered')

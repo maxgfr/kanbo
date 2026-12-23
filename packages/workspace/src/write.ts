@@ -10,7 +10,7 @@ import {
   keyBetween,
   mergeLogs,
   newItem,
-  orderForDrop,
+  operationsForDrop,
 } from '@kanbo/core'
 
 import { KanboError, resolveItem, resolveMember, resolveStatus } from './resolve.ts'
@@ -128,12 +128,9 @@ export async function itemMove(
   const item = resolveItem(workspace.project, ref)
   const status = resolveStatus(workspace.project, statusName)
 
-  const after = await workspace.commit({
-    kind: 'item.move',
-    itemId: item.id,
-    statusId: status.id,
-    order: orderForDrop(workspace.project, item.id, status.id, index),
-  })
+  const after = await workspace.commit(
+    ...operationsForDrop(workspace.project, item.id, status.id, index),
+  )
   return { workspace: after, result: { item, status } }
 }
 

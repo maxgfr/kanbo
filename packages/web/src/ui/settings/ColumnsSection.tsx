@@ -35,8 +35,8 @@ import {
   byOrder,
   itemsInStatus,
   keyBetween,
-  orderForStatusReorder,
   statusById,
+  statusesForReorder,
 } from '@kanbo/core'
 import { useState } from 'react'
 
@@ -105,10 +105,13 @@ export function ColumnsSection() {
     const status = statusById(project, String(active.id))
     if (!status) return
 
-    await dispatch({
-      kind: 'status.upsert',
-      status: { ...status, order: orderForStatusReorder(project, status.id, to) },
-    })
+    const { moved, rekeyed } = statusesForReorder(project, status, to)
+    await dispatch(
+      ...[...rekeyed, moved].map((column) => ({
+        kind: 'status.upsert' as const,
+        status: column,
+      })),
+    )
   }
 
   const dragged = dragging ? statusById(project, dragging) : null

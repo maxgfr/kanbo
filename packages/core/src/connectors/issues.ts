@@ -13,7 +13,7 @@
  * not have it, and those labels become someone else's mess.
  */
 import type { Item, ItemType, Project, Status } from '../model/types.ts'
-import { byOrder } from '../order/fractional.ts'
+import { byOrder, keysBetween } from '../order/fractional.ts'
 import { refAt } from '../ops/author.ts'
 import type { OperationBody } from '../ops/types.ts'
 
@@ -318,6 +318,18 @@ export function landingStatuses(project: Project): {
   }
 }
 
+/** Keys that put new cards at the top of their columns, in the order given. */
+function ordersAtTop(project: Project, items: readonly Item[]): ReadonlyMap<string, string> {
+  const orders = new Map<string, string>()
+  for (const statusId of new Set(items.map((item) => item.statusId))) {
+    const arriving = items.filter((item) => item.statusId === statusId)
+    const top = project.items.filter((item) => item.statusId === statusId).toSorted(byOrder)[0]
+    const keys = keysBetween(null, top?.order ?? null, arriving.length)
+    for (const [at, item] of arriving.entries()) orders.set(item.id, keys[at] ?? item.order)
+  }
+  return orders
+}
+
 /**
  * A reconciliation plan, as the operations that carry it out.
  *
@@ -347,12 +359,24 @@ export function operationsForSync(
   // with the batch, because a duplicate here is not the harmless offline
   // collision `newItem` describes: `show KAN-3` refuses as ambiguous, and a
   // pull request naming KAN-3 attaches itself to every card that answers to it.
-  let offset = 0
+  //
+  // The place in the column has the same problem: every one of them would sit on
+  // the same key, in no order, with no room to drop a card between two of them.
+  const made = new Map(
+    plan.toCreate.map((issue, offset) => [
+      issue,
+      {
+        ...makeItem(issue, issue.state === 'closed' ? done?.id : backlog?.id),
+        ref: refAt(project, offset),
+      },
+    ]),
+  )
+  const orders = ordersAtTop(project, [...made.values()])
   const bodies: OperationBody[] = [
-    ...operationsForImport(plan.toCreate, plan.repository, (issue) => ({
-      ...makeItem(issue, issue.state === 'closed' ? done?.id : backlog?.id),
-      ref: refAt(project, offset++),
-    })),
+    ...operationsForImport(plan.toCreate, plan.repository, (issue) => {
+      const item = made.get(issue)!
+      return { ...item, order: orders.get(item.id) ?? item.order }
+    }),
   ]
 
   for (const { item, issue } of plan.toUpdate) {

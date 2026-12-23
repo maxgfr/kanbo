@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { itemById } from '../model/project.ts'
 import { newItem } from '../ops/author.ts'
+import { byOrder } from '../order/fractional.ts'
 import { reduceOperations } from '../ops/reduce.ts'
 import { anItem, op, statusOperations } from '../ops/testing.ts'
 import type { Ports } from '../ports/index.ts'
@@ -240,6 +241,12 @@ describe('operationsForSync', () => {
     const refs = project.items.map((item) => item.ref)
     expect(new Set(refs).size).toBe(3)
     expect(refs.toSorted()).toEqual(['SHR-3', 'SHR-4', 'SHR-5'])
+  })
+
+  it('gives each imported issue its own place, in the order of the list', () => {
+    const items = importing([anIssue(1), anIssue(2), anIssue(3)]).items.toSorted(byOrder)
+    expect(new Set(items.map((item) => item.order)).size).toBe(3)
+    expect(items.map((item) => item.title)).toEqual(['Issue 1', 'Issue 2', 'Issue 3'])
   })
 
   it('leaves the counter where the next card can take it', () => {

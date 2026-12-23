@@ -21,7 +21,7 @@ import {
   localDay,
   itemById,
   keyBetween,
-  orderForDrop,
+  operationsForDrop,
 } from '@kanbo/core'
 import { useMemo, useState } from 'react'
 
@@ -228,7 +228,7 @@ export function BoardView({
     if (overId.startsWith('column:')) {
       const statusId = overId.slice('column:'.length)
       // Archived cards are excluded here as they are in the card branch below
-      // and in `orderForDrop`. Counted, a column whose only remaining cards are
+      // and in `operationsForDrop`. Counted, a column whose only remaining cards are
       // archived looked occupied: the bail-out was skipped and the drop was
       // positioned against a neighbour that is not on screen.
       const column = project.items
@@ -259,17 +259,12 @@ export function BoardView({
     if (index === -1) return
 
     // `index` is the target's position in the column *including* the dragged
-    // card, while orderForDrop measures against the column without it. The two
+    // card, while the drop measures against the column without it. The two
     // cancel out: moving down, removing the card shifts the target up one and
     // landing after it adds one back; moving up or across columns, nothing
     // shifts at all. So the raw index is right in every direction, and the
     // correction this looks like it needs would introduce an off-by-one.
-    await dispatch({
-      kind: 'item.move',
-      itemId: item.id,
-      statusId,
-      order: orderForDrop(project, item.id, statusId, index),
-    })
+    await dispatch(...operationsForDrop(project, item.id, statusId, index))
   }
 
   if (project.statuses.length === 0) {
