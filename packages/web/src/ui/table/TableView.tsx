@@ -1,4 +1,12 @@
-import { type Project, blockedBy, byOrder, itemById, sortItems, statusById } from '@kanbo/core'
+import {
+  type Project,
+  blockedBy,
+  byOrder,
+  itemById,
+  localDay,
+  sortItems,
+  statusById,
+} from '@kanbo/core'
 import { useMemo, useState } from 'react'
 
 import { Icon } from '../design/Icon.tsx'
@@ -24,7 +32,7 @@ export type TableViewProps = {
 export function TableView({ project, onOpen }: TableViewProps) {
   const [sortKey, setSortKey] = useState<string | null>(null)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDay(Date.now())
 
   const rows = useMemo(() => {
     const visible = project.items.filter((item) => !item.archived)

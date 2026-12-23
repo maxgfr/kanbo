@@ -1,9 +1,17 @@
-import { type HistoryEntry, type Project, historyOf, itemById, statusById } from '@kanbo/core'
+import {
+  type HistoryEntry,
+  type Project,
+  historyOf,
+  itemById,
+  localDay,
+  statusById,
+} from '@kanbo/core'
 import { useMemo, useState } from 'react'
 
 import { useLog } from '../../state/useStore.ts'
 import { Button } from '../design/Button.tsx'
 import { Icon, type IconName } from '../design/Icon.tsx'
+import { localMinute } from '../design/dates.ts'
 
 /**
  * What happened to this item, read out of the log the board is built from.
@@ -54,7 +62,7 @@ function when(at: number, now: number): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.round(hours / 24)
   if (days < 30) return `${days}d ago`
-  return new Date(at).toISOString().slice(0, 10)
+  return localDay(at)
 }
 
 function short(value: unknown): string {
@@ -133,7 +141,7 @@ export function ItemHistory({
             <time
               className="kb-muted data"
               dateTime={new Date(entry.at).toISOString()}
-              title={new Date(entry.at).toISOString()}
+              title={localMinute(entry.at)}
             >
               {when(entry.at, now)}
             </time>

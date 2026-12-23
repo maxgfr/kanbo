@@ -7,6 +7,7 @@ import {
   byOrder,
   decodeEnvelope,
   itemsInStatus,
+  localDay,
   statusById,
 } from '@kanbo/core'
 import { decryptShare } from '@kanbo/adapters-web'
@@ -175,7 +176,7 @@ function describe(error: unknown): string {
 /** The board itself, rendered read-only. Nothing here can be dragged or edited. */
 function SharedBoard({ payload }: { readonly payload: SharePayload }) {
   const project: Project = payload.project
-  const day = new Date().toISOString().slice(0, 10)
+  const day = localDay(Date.now())
 
   return (
     <div className="kb-shell" style={{ gridTemplateColumns: '1fr' }}>
@@ -193,7 +194,7 @@ function SharedBoard({ payload }: { readonly payload: SharePayload }) {
         </span>
         <span className="kb-spacer" />
         <span className="kb-muted data" style={{ fontSize: 'var(--step--1)' }}>
-          shared {new Date(payload.sharedAt).toISOString().slice(0, 10)}
+          shared {localDay(payload.sharedAt)}
         </span>
       </header>
 

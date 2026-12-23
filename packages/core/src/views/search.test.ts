@@ -57,6 +57,18 @@ const project = reduceOperations([
   }),
 ])
 
+/** The same moment, somewhere else in the world. */
+function inTimezone<T>(zone: string, work: () => T): T {
+  const before = process.env['TZ']
+  process.env['TZ'] = zone
+  try {
+    return work()
+  } finally {
+    if (before === undefined) delete process.env['TZ']
+    else process.env['TZ'] = before
+  }
+}
+
 const context: SearchContext = { project, now: NOW, meId: 'me' }
 const refs = (query: string) =>
   search(query, context)
@@ -173,6 +185,8 @@ describe('search', () => {
     expect(refs('points:>5')).toEqual(['KAN-2'])
     expect(refs('points:5')).toEqual(['KAN-1'])
     expect(refs('points:<=5')).toEqual(['KAN-1'])
+    expect(refs('points:>5.5')).toEqual(['KAN-2'])
+    expect(refs('points:<5,5')).toEqual(['KAN-1'])
   })
 
   it('negates', () => {
@@ -234,5 +248,21 @@ describe('the filter presets', () => {
     expect(refs('assignee:@me').length).toBeGreaterThan(0)
     expect(refs('-has:estimate').length).toBeGreaterThan(0)
     expect(refs('is:blocked').length).toBeGreaterThan(0)
+  })
+})
+
+describe('what is due today', () => {
+  const dueOn = (day: string) => ({
+    ...context,
+    project: { ...project, items: [anItem('9', { ref: 'KAN-9', dueOn: day })] },
+  })
+
+  it('follows the calendar on the wall, not the one in Greenwich', () => {
+    // Six in the evening on the 6th in Los Angeles, already the 7th in UTC.
+    const evening = { ...dueOn('2026-08-06'), now: Date.parse('2026-08-07T01:00:00Z') }
+    inTimezone('America/Los_Angeles', () => {
+      expect(search('due:today', evening)).toHaveLength(1)
+      expect(search('is:overdue', evening)).toHaveLength(0)
+    })
   })
 })

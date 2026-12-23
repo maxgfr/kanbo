@@ -11,7 +11,7 @@
  * behind, and the only two honest answers are "carry it to the next one" and
  * "put it back in the backlog" — never "it disappears with the sprint".
  */
-import { type Iteration, type Project, byOrder, isoDay, keyBetween } from '@kanbo/core'
+import { type Iteration, type Project, byOrder, isoDay, keyBetween, localDay } from '@kanbo/core'
 import { type ReactNode, useState } from 'react'
 
 import { createPorts } from '../../state/store.ts'
@@ -23,7 +23,10 @@ const DAY = 86_400_000
 
 /** The fortnight after `from`, or the one starting today when there is none. */
 export function fortnightAfter(from: string | null): { startsAt: string; endsAt: string } {
-  const start = from === null ? Date.now() : Date.parse(`${from}T00:00:00Z`) + DAY
+  const start =
+    from === null
+      ? Date.parse(`${localDay(Date.now())}T00:00:00Z`)
+      : Date.parse(`${from}T00:00:00Z`) + DAY
   return { startsAt: isoDay(start), endsAt: isoDay(start + 13 * DAY) }
 }
 
@@ -150,7 +153,8 @@ export function SprintSetup({ project, selected, onSelect }: SprintSetupProps) {
             className="kb-input data"
             type="date"
             value={selected.startsAt}
-            onChange={(event) => update({ startsAt: event.target.value })}
+            // A sprint always has both dates: clearing one leaves it as it was.
+            onChange={(event) => event.target.value && update({ startsAt: event.target.value })}
           />
         </div>
 
@@ -163,7 +167,7 @@ export function SprintSetup({ project, selected, onSelect }: SprintSetupProps) {
             className="kb-input data"
             type="date"
             value={selected.endsAt}
-            onChange={(event) => update({ endsAt: event.target.value })}
+            onChange={(event) => event.target.value && update({ endsAt: event.target.value })}
           />
         </div>
 

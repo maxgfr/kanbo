@@ -39,6 +39,7 @@ export function MetricsView({ project }: { readonly project: Project }) {
   const rate = throughput(project.items, window.from, window.to)
 
   const aging = project.items
+    .filter((item) => !item.archived)
     .map((item) => ({ item, age: ageInProgress(item, now) }))
     .filter(
       (entry): entry is { item: (typeof project.items)[number]; age: number } => entry.age !== null,

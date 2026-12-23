@@ -99,6 +99,10 @@ describe('daysBetween', () => {
     expect(daysBetween('2026-08-03', '2026-08-01')).toEqual([])
     expect(daysBetween('not-a-date', '2026-08-01')).toEqual([])
   })
+
+  it('does not count since the year 2, which is where typing 2026 begins', () => {
+    expect(daysBetween('0002-08-01', '2026-08-01')).toHaveLength(0)
+  })
 })
 
 describe('transitions', () => {
@@ -154,6 +158,19 @@ describe('cumulativeFlow', () => {
       { day: '2026-08-03', todo: 1, inProgress: 1, done: 0 },
       { day: '2026-08-04', todo: 1, inProgress: 0, done: 1 },
     ])
+  })
+})
+
+describe('cumulativeFlow after a deletion', () => {
+  it('stops counting a card from the day it was deleted', () => {
+    const log = [
+      ...statusOperations(),
+      op('a', 10, { kind: 'item.create', item: anItem('1') }, at(0)),
+      op('a', 11, { kind: 'item.create', item: anItem('2') }, at(0)),
+      op('a', 12, { kind: 'item.delete', itemId: '1' }, at(1)),
+    ]
+    const flow = cumulativeFlow(reduceOperations(log), log, '2026-08-01', '2026-08-03')
+    expect(flow.map((day) => day.todo)).toEqual([2, 1, 1])
   })
 })
 

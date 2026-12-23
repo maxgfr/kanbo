@@ -5,7 +5,7 @@ import {
   byOrder,
   currentIteration,
   groupItems,
-  isoDay,
+  localDay,
   search,
 } from '@kanbo/core'
 import { useMemo, useState } from 'react'
@@ -65,7 +65,7 @@ export function WorkView({ project, deliveries, sprint, onSprint, onOpen, onAdd 
   const [groupBy, setGroupBy] = useState<GroupKey>('status')
   const [query, setQuery] = useState('')
 
-  const day = isoDay(Date.now())
+  const day = localDay(Date.now())
   const iterations = project.iterations.toSorted(byOrder)
   const current = currentIteration(project, Date.now()) ?? undefined
 

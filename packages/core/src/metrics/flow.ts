@@ -26,10 +26,34 @@ export function isoDay(at: number): string {
   return new Date(startOfDay(at)).toISOString().slice(0, 10)
 }
 
+/**
+ * The day it is where the person is.
+ *
+ * Charts count in UTC so that they do not move with a timezone. What is due
+ * today is another question: the date in a due field is the one on the wall
+ * calendar, and in UTC it would turn overdue in the middle of an afternoon in
+ * California.
+ */
+export function localDay(at: number): string {
+  const date = new Date(at)
+  const two = (part: number) => String(part).padStart(2, '0')
+  const year = String(date.getFullYear()).padStart(4, '0')
+  return `${year}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+}
+
+/**
+ * The longest run of days anything here will count one by one.
+ *
+ * A year typed digit by digit passes through the year 2, and a chart with one
+ * point per day since then stops the page.
+ */
+const LONGEST_RUN = 5 * 366 * DAY
+
 export function daysBetween(from: string, to: string): readonly string[] {
   const start = Date.parse(`${from}T00:00:00Z`)
   const end = Date.parse(`${to}T00:00:00Z`)
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return []
+  if (end - start > LONGEST_RUN) return []
   const days: string[] = []
   for (let at = start; at <= end; at += DAY) days.push(isoDay(at))
   return days
@@ -45,7 +69,7 @@ export function daysBetween(from: string, to: string): readonly string[] {
  * itself; this answers the question that was asked.
  */
 export function currentIteration(project: Project, now: number): Iteration | null {
-  const today = isoDay(now)
+  const today = localDay(now)
   return project.iterations.find((it) => it.startsAt <= today && it.endsAt >= today) ?? null
 }
 
@@ -161,11 +185,13 @@ export function cumulativeFlow(
   to: string,
 ): readonly FlowDay[] {
   const changes = transitions(project, log)
+  const deletions = sortOperations(log).filter((operation) => operation.kind === 'item.delete')
   const days = daysBetween(from, to)
   if (days.length === 0) return []
 
   const state = new Map<string, StatusCategory>()
   let at = 0
+  let deleted = 0
 
   return days.map((day) => {
     const endOfDay = Date.parse(`${day}T00:00:00Z`) + DAY
@@ -173,6 +199,11 @@ export function cumulativeFlow(
       const change = changes[at]!
       state.set(change.itemId, change.category)
       at++
+    }
+    // A deleted card is not waiting to be done, nor is it finished work.
+    while (deleted < deletions.length && deletions[deleted]!.at < endOfDay) {
+      state.delete(deletions[deleted]!.itemId)
+      deleted++
     }
 
     let todo = 0
@@ -239,7 +270,7 @@ export function burndown(
 
   const items = project.items.filter((item) => item.iterationId === iteration.id && !item.archived)
   const committed = items.reduce((total, item) => total + (item.estimate ?? 0), 0)
-  const today = isoDay(now)
+  const today = localDay(now)
 
   let previousTotal = committed
   return days.map((day, index) => {
@@ -299,7 +330,7 @@ export function velocity(project: Project): readonly Velocity[] {
  * drags the average down and makes every forecast pessimistic.
  */
 export function averageVelocity(project: Project, now: number, window = 3): number | null {
-  const today = isoDay(now)
+  const today = localDay(now)
   const finished = velocity(project).filter((entry) => {
     const iteration = project.iterations.find((it) => it.id === entry.iterationId)
     return iteration !== undefined && iteration.endsAt < today

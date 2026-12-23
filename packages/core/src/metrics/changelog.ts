@@ -7,7 +7,7 @@
  * added, what was fixed — rather than by whatever labels a team happened to use.
  */
 import type { Item, ItemType, Milestone, Project } from '../model/types.ts'
-import { isoDay } from './flow.ts'
+import { localDay } from './flow.ts'
 
 const GROUPS = [
   { heading: 'Features', types: ['epic', 'story'] },
@@ -109,5 +109,5 @@ export function milestoneProgress(
 
 /** A default release title, so nobody has to invent one to get a note. */
 export function suggestedTitle(now: number): string {
-  return `Release ${isoDay(now)}`
+  return `Release ${localDay(now)}`
 }

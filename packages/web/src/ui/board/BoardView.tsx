@@ -18,7 +18,7 @@ import {
   type Status,
   byOrder,
   exceedsWipLimit,
-  isoDay,
+  localDay,
   itemById,
   keyBetween,
   orderForDrop,
@@ -34,7 +34,7 @@ import { boardCollisionDetection } from './collision.ts'
 import { boardKeyboardCoordinates } from './keyboard.ts'
 
 function today(): string {
-  return isoDay(Date.now())
+  return localDay(Date.now())
 }
 
 /** Points done against points committed, for the sprint the board is showing. */

@@ -12,7 +12,7 @@
  */
 import type { Item, Project } from '../model/types.ts'
 import { isBlocked } from '../model/project.ts'
-import { currentIteration, isoDay } from '../metrics/flow.ts'
+import { currentIteration, localDay } from '../metrics/flow.ts'
 
 export type Token =
   | { readonly kind: 'text'; readonly value: string }
@@ -155,7 +155,7 @@ function matchesQualifier(
         case 'started':
           return item.startedAt !== null && item.completedAt === null
         case 'overdue':
-          return item.dueOn !== null && item.completedAt === null && item.dueOn < isoDay(now)
+          return item.dueOn !== null && item.completedAt === null && item.dueOn < localDay(now)
         case 'archived':
           return item.archived
         default:
@@ -175,9 +175,9 @@ function matchesQualifier(
           return false
       }
     case 'points': {
-      const comparison = /^([<>]=?)?(\d+)$/.exec(value)
+      const comparison = /^([<>]=?)?(\d+(?:[.,]\d+)?)$/.exec(value)
       if (!comparison || item.estimate === null) return false
-      const target = Number(comparison[2])
+      const target = Number(comparison[2]!.replace(',', '.'))
       switch (comparison[1]) {
         case '>':
           return item.estimate > target
@@ -193,7 +193,7 @@ function matchesQualifier(
     }
     case 'due': {
       if (item.dueOn === null) return false
-      if (value === 'today') return item.dueOn === isoDay(now)
+      if (value === 'today') return item.dueOn === localDay(now)
       if (value.startsWith('<')) return item.dueOn < value.slice(1)
       if (value.startsWith('>')) return item.dueOn > value.slice(1)
       return item.dueOn === value
