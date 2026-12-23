@@ -285,6 +285,10 @@ describe('burndown', () => {
     expect(chart[2]?.remaining).toBe(5)
   })
 
+  it('does not call the work of a later day a cut on the first one', () => {
+    expect(chart.map((day) => day.scopeChange)).toEqual([0, 0, 2, 0, 0])
+  })
+
   it('does not draw the future', () => {
     const running = burndown(project, iteration, at(1))
     expect(Number.isNaN(running[3]?.remaining ?? 0)).toBe(true)

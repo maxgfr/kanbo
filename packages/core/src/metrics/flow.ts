@@ -304,7 +304,8 @@ export function burndown(
   const committed = items.reduce((total, item) => total + (item.estimate ?? 0), 0)
   const today = localDay(now)
 
-  let previousTotal = committed
+  // The first day has nothing before it to have changed from.
+  let previousTotal: number | null = null
   return days.map((day, index) => {
     const endOfDay = Date.parse(`${day}T00:00:00Z`) + DAY
 
@@ -315,7 +316,7 @@ export function burndown(
       .filter((item) => item.completedAt !== null && item.completedAt < endOfDay)
       .reduce((sum, item) => sum + (item.estimate ?? 0), 0)
 
-    const scopeChange = total - previousTotal
+    const scopeChange = previousTotal === null ? 0 : total - previousTotal
     previousTotal = total
 
     return {
