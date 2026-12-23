@@ -10,7 +10,7 @@ import { type SyncState, runSync, saveToken } from '../state/sync.ts'
 import { useDispatch, usePersistFailure, usePorts, useProject } from '../state/useStore.ts'
 import { Button } from './design/Button.tsx'
 import { Icon, type IconName } from './design/Icon.tsx'
-import { ItemPanel } from './item/ItemPanel.tsx'
+import { ItemPanel, UNTITLED } from './item/ItemPanel.tsx'
 import { MetricsView } from './metrics/MetricsView.tsx'
 import { type Command, CommandPalette } from './palette/CommandPalette.tsx'
 import { PeopleView } from './people/PeopleView.tsx'
@@ -117,7 +117,7 @@ export function App() {
       const ports = createPorts()
       const first = project.statuses.toSorted(byOrder)[0]
       const item = newItem(project, ports, {
-        title: 'Untitled',
+        title: UNTITLED,
         ...((statusId ?? first?.id) ? { statusId: statusId ?? first!.id } : {}),
         // A card added while the board is showing one sprint belongs to that
         // sprint. Without this it was created with no sprint at all and then

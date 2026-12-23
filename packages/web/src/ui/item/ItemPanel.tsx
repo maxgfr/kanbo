@@ -43,12 +43,16 @@ export type ItemPanelProps = {
   readonly onOpen: (itemId: string) => void
 }
 
+/** The title of an item nobody has named yet. */
+export const UNTITLED = 'Untitled'
+
 export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) {
   const dispatch = useDispatch()
   const item = itemById(project, itemId)
   const [editingBody, setEditingBody] = useState(false)
   const [draft, setDraft] = useState('')
   const closeRef = useRef<HTMLButtonElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
 
   /**
    * The description is the one field that is not written as you type, because
@@ -95,8 +99,16 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
 
   // Opening a relative replaces what is on screen without remounting, so the
   // dialog hook's mount-time focus does not fire. Focus has to follow the item.
+  //
+  // An item just added has no title yet, and naming it is what comes next. With
+  // the focus on Close, the first space of a typed title closed the panel, and
+  // the letters after it were shortcuts: an `n` added another empty card.
   useEffect(() => {
-    closeRef.current?.focus()
+    const title = titleRef.current
+    if (title?.value === UNTITLED) {
+      title.focus()
+      title.select()
+    } else closeRef.current?.focus()
   }, [itemId])
 
   if (!item) return null
@@ -146,6 +158,7 @@ export function ItemPanel({ project, itemId, onClose, onOpen }: ItemPanelProps) 
               Title
             </label>
             <input
+              ref={titleRef}
               id="kb-title"
               className="kb-input"
               value={item.title}

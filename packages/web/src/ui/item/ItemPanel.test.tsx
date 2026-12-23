@@ -89,6 +89,24 @@ function Panel({
 
 const bodyOf = (store: Store, id: string) => itemById(store.getProject(), id)?.description
 
+describe('where the focus starts', () => {
+  it('is the title of a new item, so typing names it', async () => {
+    const { store, onClose, user } = await openPanel([anItem('1', { title: 'Untitled' })])
+
+    // The first key replaces the placeholder; a space no longer presses Close.
+    await user.keyboard('F')
+    expect(itemById(store.getProject(), '1')?.title).toBe('F')
+    await user.keyboard(' ')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('is the Close button of an item that has a title', async () => {
+    await openPanel()
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close' }))
+  })
+})
+
 /**
  * The description is the one field not written as you type, because a Markdown
  * body is edited in prose rather than in fragments. That makes the draft the
