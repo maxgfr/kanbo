@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.11](https://github.com/maxgfr/kanbo/compare/v0.4.10...v0.4.11) (2026-12-23)
+
+
+### Bug Fixes
+
+* drop a frame policy that browsers ignore ([374c478](https://github.com/maxgfr/kanbo/commit/374c478dd9744f321ea6e16774dbca2a3247040f))
+* **web:** drop a backlog row between cards of two columns ([1ad37cb](https://github.com/maxgfr/kanbo/commit/1ad37cb80629b699b3015adede17e72cfe8a27ca))
+* **web:** keep the sync settings changed in another tab ([3bbc1cb](https://github.com/maxgfr/kanbo/commit/3bbc1cbc3e27b4bbd2e68e61bcbb60547c4ae32f))
+
 ## [0.4.10](https://github.com/maxgfr/kanbo/compare/v0.4.9...v0.4.10) (2026-12-23)
 
 
