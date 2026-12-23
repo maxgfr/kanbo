@@ -206,14 +206,19 @@ export type PushResult = {
  *
  * Lines nobody can read are written back as they were. Leaving them out would
  * turn a damaged change into a lost one, and nobody would ever know.
+ *
+ * `carried` is what other devices wrote and the repository does not hold. It
+ * goes into this file too: every device reads every file and drops duplicates
+ * by id, so it does not matter which one an operation is found in.
  */
 export async function push(
   provider: GitProvider,
   deviceId: string,
   log: readonly Operation[],
+  carried: readonly Operation[] = [],
   attempt = 0,
 ): Promise<PushResult> {
-  const mine = operationsOf(log, deviceId)
+  const mine = mergeLogs(operationsOf(log, deviceId), carried)
   const path = opsPathFor(deviceId)
 
   const existing = await provider.readFile(path)
@@ -221,8 +226,9 @@ export async function push(
   const merged = mergeLogs(there.operations, mine)
 
   // Nothing new: writing anyway would add an empty commit to the history for
-  // every poll, which makes the repository useless to read.
-  if (existing && merged.length === there.operations.length) {
+  // every poll, which makes the repository useless to read. A device that has
+  // written nothing yet needs no file either.
+  if (merged.length === there.operations.length) {
     return { pushed: 0, log: merged }
   }
 
@@ -237,7 +243,7 @@ export async function push(
     // Someone wrote between our read and our write. Re-reading and merging is
     // the whole recovery: the merge is a union, so nothing is lost either way.
     if (error instanceof ConflictError && attempt < 3) {
-      return push(provider, deviceId, log, attempt + 1)
+      return push(provider, deviceId, log, carried, attempt + 1)
     }
     throw error
   }
@@ -289,6 +295,10 @@ export function unreadNotice(unread: readonly Unread[]): string | null {
 /**
  * A full cycle: read what everyone has, hand it back merged with ours, write
  * ours. Pull before push, so a push never overwrites work it has not seen.
+ *
+ * "Ours" includes the work of devices the repository has never met. A board
+ * restored from an export was written elsewhere, by a browser that may be gone:
+ * sending only what this device wrote would leave the repository empty.
  */
 export async function synchronise(
   provider: GitProvider,
@@ -303,7 +313,11 @@ export async function synchronise(
   const remote = await pull(provider)
   const merged = mergeLogs(remote.operations, localLog)
 
-  await push(provider, deviceId, merged)
+  const held = new Set(remote.operations.map((operation) => operation.id))
+  const carried = localLog.filter(
+    (operation) => operation.deviceId !== deviceId && !held.has(operation.id),
+  )
+  await push(provider, deviceId, merged, carried)
 
   return {
     log: merged,

@@ -270,6 +270,36 @@ describe('writeManifest', () => {
   })
 })
 
+describe('a board restored from the export of another browser', () => {
+  const restored = [...seed, op('old-browser', 10, { kind: 'item.create', item: anItem('1') })]
+
+  it('reaches an empty repository, for the next device to find', async () => {
+    const { provider } = fakeRepo()
+    await synchronise(provider, 'new-browser', restored)
+
+    const joining = await synchronise(provider, 'device-c', [])
+    expect(joining.project).toEqual(reduceOperations(restored))
+  })
+
+  it('still agrees with the browser it came from, should that one sync later', async () => {
+    const { provider } = fakeRepo()
+    await synchronise(provider, 'new-browser', restored)
+    const later = op('old-browser', 11, { kind: 'item.create', item: anItem('2') })
+    const old = await synchronise(provider, 'old-browser', [...restored, later])
+    const again = await synchronise(provider, 'new-browser', restored)
+
+    expect(again.log).toEqual(old.log)
+    expect(again.log).toHaveLength(restored.length + 1)
+  })
+
+  it('leaves to each device what the repository already holds', async () => {
+    const { provider, files } = fakeRepo()
+    await synchronise(provider, 'old-browser', restored)
+    await synchronise(provider, 'new-browser', restored)
+    expect([...files.keys()]).toEqual([opsPathFor('old-browser')])
+  })
+})
+
 describe('a damaged line in the repository', () => {
   const mine = opsPathFor('device-a')
   const kept = op('device-a', 1, { kind: 'item.create', item: anItem('1') })
