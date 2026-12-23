@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.9](https://github.com/maxgfr/kanbo/compare/v0.4.8...v0.4.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* ask before deleting, and keep a comment being written ([7809b65](https://github.com/maxgfr/kanbo/commit/7809b656302ccb6f2e317f79260314dadd4430dd))
+* check a file before it reaches the board ([5198dff](https://github.com/maxgfr/kanbo/commit/5198dffa7a44c2b71f7f978eb25cbb65ab2d4f46))
+* drop a card or a column between two that share a place ([05b5121](https://github.com/maxgfr/kanbo/commit/05b5121ade7af495959899357f2391f1ee6b30c4))
+* erase Kanbo's caches by name, not by how a name begins ([6150551](https://github.com/maxgfr/kanbo/commit/6150551328257265fa47a2b606fe7d69e4dc4818))
+* fit the board on a phone, and make small text readable ([315a79a](https://github.com/maxgfr/kanbo/commit/315a79ace72f16a3d77ecd8981937da736373cb4))
+* keep and report history a repository holds and nobody can read ([656f299](https://github.com/maxgfr/kanbo/commit/656f2990983cb17b79ca2444b424747c51b8a7e6))
+* keep comments on archived cards out of a share ([a342c4f](https://github.com/maxgfr/kanbo/commit/a342c4f0ce90df2f24743074ee53c39b5a0ec5ef))
+* keep the flow diagram's past when a column is deleted ([41a202a](https://github.com/maxgfr/kanbo/commit/41a202ac33c83ccec3f1fb920a443f8cf89a67fd))
+* keep the work of every open tab ([03a7dd7](https://github.com/maxgfr/kanbo/commit/03a7dd772398fd405d0c7d8a4530c72fc340dc4f))
+* never close an issue of another repository ([f14f7a2](https://github.com/maxgfr/kanbo/commit/f14f7a21d21e2e2e0a89a4678f21dd32e520e2ba))
+* refuse a file whose changes would replace the whole board ([c4e9bad](https://github.com/maxgfr/kanbo/commit/c4e9bad5c78cc60244504bafeeca10963795e6a2))
+* say so when the forge refuses to update an issue ([8b1f14c](https://github.com/maxgfr/kanbo/commit/8b1f14cd2bb764d1fba737771328501286dbb1ca))
+* send a restored board to the repository ([b896411](https://github.com/maxgfr/kanbo/commit/b8964111108fab47d9c184e6229c3fce4a497ac9))
+* start a burndown without a change of scope ([dfc49ed](https://github.com/maxgfr/kanbo/commit/dfc49ed57dbe37339b08fee24d10e1e7dfefc993))
+* use the calendar on the wall for what is due ([075d933](https://github.com/maxgfr/kanbo/commit/075d9332f70578df00ae94db9e28b8f15076ddc9))
+
 ## [0.4.8](https://github.com/maxgfr/kanbo/compare/v0.4.7...v0.4.8) (2026-12-23)
 
 
