@@ -9,6 +9,9 @@ pnpm-lock.yaml
 # The same file on every site of maxgfr.fr, copied as it is.
 packages/web/public/move.html
 
+# Static pages for people and search engines, published as they are.
+packages/web/public/about/
+
 # Written by semantic-release from the commit history, in its own house style:
 # `*` bullets where Prettier wants `-`. Formatting it would put `format:check`
 # and the release in a fight that the release wins every time, because it

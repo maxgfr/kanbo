@@ -2,6 +2,8 @@
 
 Local-first project management. Kanban, sprints and roadmap in your browser, with a git repo as the only backend.
 
+**[Open Kanbo](https://kanbo.maxgfr.fr/)** · [What it does, and its limits](https://kanbo.maxgfr.fr/about/)
+
 There is no server, no account and no database of ours. Kanbo runs in two modes, and the difference between them is enforced by the browser rather than promised by us.
 
 ## Two modes
@@ -29,7 +31,7 @@ Three things keep that honest, and CI fails if any of them slips:
 
 - One module in the entire codebase may touch the network; it rejects any origin but the configured one. Every other file using `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` or `sendBeacon` fails the build.
 - Both documents are checked, after the build, against the same source of truth the build composed them from.
-- The two documents must not differ in anything but `connect-src`.
+- The two policies must not differ in anything but `connect-src`. (`connect.html` also asks search engines to leave it out: they get one address for the app.)
 
 **The honest limit.** In repository mode the promise is no longer "this page cannot talk to anyone" but "this page can only talk to the host you chose". If that is not a trade you want to make, local mode keeps the stronger guarantee, fully intact.
 

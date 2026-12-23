@@ -215,7 +215,10 @@ export function SettingsPanel({ onClose, announceMode = false }: SettingsPanelPr
           <section className="kb-field">
             <h2 className="kb-field__label">Check it yourself</h2>
             <p className="kb-muted" style={{ margin: 0, lineHeight: 1.6 }}>
-              Ask the browser to reach a host Kanbo never uses. In local mode the request must fail.
+              Ask the browser to reach a host Kanbo never uses. In local mode the request must fail.{' '}
+              <a href="./about/" target="_blank" rel="noopener" style={{ color: 'inherit' }}>
+                How Kanbo works, and its limits
+              </a>
             </p>
             <div className="kb-row">
               <Button

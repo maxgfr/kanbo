@@ -8,11 +8,13 @@ import { CONNECTED_DOCUMENT, STRICT_DOCUMENT, policyFor } from '@kanbo/core/poli
 
 /**
  * Both documents come from one source file, so they cannot drift apart in
- * anything except the directive we deliberately vary. The placeholder is the
+ * anything except the directive we deliberately vary (and the `noindex` below,
+ * since search engines should know one address for the app). The placeholder is the
  * seam: it survives every other plugin, and the build fails loudly if something
  * removed it before we got to substitute.
  */
 const PLACEHOLDER = '__KANBO_CSP__'
+const NOINDEX = '<meta name="robots" content="noindex" />'
 
 function contentSecurityPolicy(): Plugin {
   let root = process.cwd()
@@ -113,7 +115,9 @@ function contentSecurityPolicy(): Plugin {
         this.emitFile({
           type: 'asset',
           fileName: CONNECTED_DOCUMENT,
-          source: html.replaceAll(PLACEHOLDER, policyFor('connected')),
+          source: html
+            .replaceAll(PLACEHOLDER, policyFor('connected'))
+            .replace('</head>', `  ${NOINDEX}\n  </head>`),
         })
       },
     },

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Manage a project from a git repo: how Kanbo works</title>
+<meta name="description" content="What the Kanbo board can do, how it works alone in your browser or with a team through a GitHub or GitLab repository, and the limits to know before you adopt it.">
+<link rel="canonical" href="https://kanbo.maxgfr.fr/about/">
+<link rel="alternate" hreflang="en" href="https://kanbo.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://kanbo.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://kanbo.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kanbo">
+<meta property="og:title" content="Manage a project from a git repo: how Kanbo works">
+<meta property="og:description" content="What the Kanbo board can do, how it works alone in your browser or with a team through a GitHub or GitLab repository, and the limits to know before you adopt it.">
+<meta property="og:url" content="https://kanbo.maxgfr.fr/about/">
+<meta property="og:image" content="https://kanbo.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kanbo","url":"https://kanbo.maxgfr.fr/","description":"What the Kanbo board can do, how it works alone in your browser or with a team through a GitHub or GitLab repository, and the limits to know before you adopt it.","image":"https://kanbo.maxgfr.fr/og.png","applicationCategory":"BusinessApplication","operatingSystem":"Any","inLanguage":["en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/kanbo","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../favicon.svg">
+<style>
+:root{color-scheme:light dark;--accent:#0969da;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#0969da 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../favicon.svg" alt="" width="40" height="40"><a class="name" href="../">Kanbo</a><a class="lang" hreflang="fr" lang="fr" href="fr/">En français</a></header>
+<main>
+<h1>Project tracking that lives next to the code</h1>
+<p>Kanbo is a project board for software teams: a kanban board, sprints, a backlog, a roadmap and delivery charts. It runs in the browser and has no server of its own. Used alone, it keeps everything on your machine. Used with others, it writes the project to a git repository that you already control.</p>
+<p>It suits a developer who wants a proper board for a side project, or a small team that lives in GitHub or GitLab and does not want one more account.</p>
+<p><a class="open" href="../">Open Kanbo</a></p>
+<h2>A day with it</h2>
+<p>You create a board by giving the project a name and a short prefix, so that items are numbered APL-1, APL-2 and so on. You drag cards between columns with the mouse or the keyboard, set limits on work in progress, and pull items from the backlog into a sprint with a goal and a capacity.</p>
+<p>The burndown shows work that was added during the sprint as its own line, so a sprint that grew does not look like a team that slowed down. The roadmap draws dependencies between items. Every change stays in the history of the card, including deletions.</p>
+<h2>Alone, or with a team</h2>
+<p>In local mode, the default, the page is served with a browser rule that forbids any network request. Your board stays in this browser, in clear, so export it from time to time: this is the only copy.</p>
+<p>In repository mode, you name a GitHub or GitLab repository and give an access token, which Kanbo encrypts before storing it. The page can then reach that one host. Each device writes its own log of changes, which avoids git conflicts between people. Pull requests that mention a card show up on it with their CI status.</p>
+<h2>From a terminal or an AI agent</h2>
+<p>The kanbo-board package on npm gives the same project to the command line, with sprints, releases, search and metrics. It also contains an MCP server, so an AI agent can read and update the board.</p>
+<h2>Sharing with somebody outside</h2>
+<p>You can send a read-only copy of the board as an encrypted link, with a passphrase if you like. The link contains the copy itself. It does not expire and you cannot take it back.</p>
+<h2>Limits</h2>
+<ul>
+<li>The interface is in English only.</li>
+<li>It is built for a large screen. It fits on a phone, but planning a sprint there is slow.</li>
+<li>Work done by others arrives when you synchronise. You do not see their cursor or their typing.</li>
+<li>Permissions are those of the repository: whoever can write to it can change the board.</li>
+<li>Assignees imported from issues are read from GitHub or GitLab, and changes made in Kanbo are not sent back to them.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Is Kanbo free?</h3>
+<p>Yes. It is open source under the MIT licence, and you can host your own copy with Docker.</p>
+<h3>Do I need a repository to start?</h3>
+<p>No. Create a board in the browser and connect a repository later from the settings.</p>
+<h3>Can I get my data out?</h3>
+<p>The JSON export contains the full history and rebuilds the same project elsewhere. There is also a CSV export for a spreadsheet, which keeps less.</p>
+<h3>What rights does the access token need?</h3>
+<p>On GitHub, the repo scope. It is stored encrypted in the browser, and the page can only send it to the host you named.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/kanbo">Source code on GitHub</a>. Made by <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Other apps: <a href="https://nook.maxgfr.fr/">Nook</a>, <a href="https://today.maxgfr.fr/">Today</a>, <a href="https://tick.maxgfr.fr/">tick</a>.</p>
+</footer>
+</body>
+</html>

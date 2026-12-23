@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Kanbo, un tableau kanban enregistré dans votre dépôt git</title>
+<meta name="description" content="Ce que sait faire Kanbo, un tableau kanban avec sprints et feuille de route, seul dans le navigateur ou en équipe avec un dépôt GitHub ou GitLab, et ses limites.">
+<link rel="canonical" href="https://kanbo.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="en" href="https://kanbo.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://kanbo.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://kanbo.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Kanbo">
+<meta property="og:title" content="Kanbo, un tableau kanban enregistré dans votre dépôt git">
+<meta property="og:description" content="Ce que sait faire Kanbo, un tableau kanban avec sprints et feuille de route, seul dans le navigateur ou en équipe avec un dépôt GitHub ou GitLab, et ses limites.">
+<meta property="og:url" content="https://kanbo.maxgfr.fr/about/fr/">
+<meta property="og:image" content="https://kanbo.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Kanbo","url":"https://kanbo.maxgfr.fr/","description":"Ce que sait faire Kanbo, un tableau kanban avec sprints et feuille de route, seul dans le navigateur ou en équipe avec un dépôt GitHub ou GitLab, et ses limites.","image":"https://kanbo.maxgfr.fr/og.png","applicationCategory":"BusinessApplication","operatingSystem":"Any","inLanguage":["en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/kanbo","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../../favicon.svg">
+<style>
+:root{color-scheme:light dark;--accent:#0969da;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#0969da 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../../favicon.svg" alt="" width="40" height="40"><a class="name" href="../../">Kanbo</a><a class="lang" hreflang="en" lang="en" href="../">In English</a></header>
+<main>
+<h1>Le suivi de projet, à côté du code</h1>
+<p>Kanbo est un outil de suivi de projet pour les équipes logicielles : tableau kanban, sprints, backlog, feuille de route et courbes d’avancement. Il tourne dans le navigateur et n’a pas de serveur à lui. Seul, il garde tout sur votre machine. À plusieurs, il écrit le projet dans un dépôt git que vous contrôlez déjà.</p>
+<p>Il convient à un développeur qui veut un vrai tableau pour un projet personnel, ou à une petite équipe qui travaille dans GitHub ou GitLab et ne veut pas d’un compte de plus.</p>
+<p><a class="open" href="../../">Ouvrir Kanbo</a></p>
+<h2>Une journée avec Kanbo</h2>
+<p>Vous créez un tableau en donnant au projet un nom et un court préfixe : les tickets s’appellent alors APL-1, APL-2, etc. Vous déplacez les cartes d’une colonne à l’autre à la souris ou au clavier, vous limitez le travail en cours et vous tirez des tickets du backlog vers un sprint, avec un objectif et une capacité.</p>
+<p>Le burndown montre à part le travail ajouté en cours de sprint : un sprint qui a grossi ne passe pas pour une équipe qui ralentit. La feuille de route dessine les dépendances entre tickets. Chaque modification reste dans l’historique de la carte, suppressions comprises.</p>
+<h2>Seul ou en équipe</h2>
+<p>En mode local, celui par défaut, la page est servie avec une règle du navigateur qui interdit toute requête réseau. Le tableau reste dans ce navigateur, en clair. Exportez-le de temps en temps, car c’est la seule copie.</p>
+<p>En mode dépôt, vous indiquez un dépôt GitHub ou GitLab et un jeton d’accès, que Kanbo chiffre avant de l’enregistrer. La page ne peut alors joindre que ce seul hôte. Chaque appareil écrit son propre journal de modifications, ce qui évite les conflits git entre personnes. Une pull request qui cite une carte s’affiche dessus, avec l’état de la CI.</p>
+<h2>Depuis un terminal ou un agent IA</h2>
+<p>Le paquet npm kanbo-board ouvre le même projet en ligne de commande : sprints, versions, recherche et mesures. Il contient aussi un serveur MCP, avec lequel un agent IA peut lire et modifier le tableau.</p>
+<h2>Partager avec quelqu’un d’extérieur</h2>
+<p>Vous pouvez envoyer une copie du tableau en lecture seule sous forme de lien chiffré, avec une phrase de passe si vous le souhaitez. Le lien contient la copie elle-même : il n’expire pas et vous ne pouvez pas le reprendre.</p>
+<h2>Ses limites</h2>
+<ul>
+<li>L’interface n’existe qu’en anglais.</li>
+<li>Il est pensé pour un grand écran. Il s’affiche sur un téléphone, mais y préparer un sprint est laborieux.</li>
+<li>Le travail des autres arrive au moment de la synchronisation. Vous ne voyez ni leur curseur ni leur frappe.</li>
+<li>Les droits sont ceux du dépôt : qui peut y écrire peut modifier le tableau.</li>
+<li>Les personnes assignées sont lues dans les issues importées, mais un changement fait dans Kanbo n’y est pas renvoyé.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Kanbo est-il gratuit ?</h3>
+<p>Oui. Il est libre, sous licence MIT, et vous pouvez héberger votre propre copie avec Docker.</p>
+<h3>Faut-il un dépôt pour commencer ?</h3>
+<p>Non. Créez un tableau dans le navigateur, et reliez un dépôt plus tard depuis les réglages.</p>
+<h3>Peut-on récupérer ses données ?</h3>
+<p>L’export JSON contient tout l’historique et reconstruit le même projet ailleurs. Un export CSV existe aussi pour un tableur, avec moins de détails.</p>
+<h3>Quels droits donner au jeton d’accès ?</h3>
+<p>Sur GitHub, la portée « repo ». Il est conservé chiffré dans le navigateur, et la page ne peut l’envoyer qu’à l’hôte que vous avez choisi.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/kanbo">Code source sur GitHub</a>. Fait par <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Autres apps : <a href="https://nook.maxgfr.fr/">Nook</a>, <a href="https://today.maxgfr.fr/">Today</a>, <a href="https://tick.maxgfr.fr/">tick</a>.</p>
+</footer>
+</body>
+</html>

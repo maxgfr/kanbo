@@ -8,17 +8,62 @@
          colour would frame a light board in a dark bar. -->
     <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)" />
-    <meta
-      name="description"
-      content="Kanbo — local-first project management. Kanban, sprints and roadmap in your browser, with a git repo as the only backend."
-    />
-    <meta name="robots" content="noindex" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <title>Kanbo</title>
+    <title>Kanbo: kanban board and sprints stored in your git repo</title>
+    <meta
+      name="description"
+      content="A free kanban board with sprints, a roadmap and burndown charts. It runs in your browser with no account, and can use a GitHub or GitLab repository to share work."
+    />
+    <link rel="canonical" href="https://kanbo.maxgfr.fr/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Kanbo" />
+    <meta property="og:title" content="Kanbo: kanban board and sprints stored in your git repo" />
+    <meta
+      property="og:description"
+      content="A free kanban board with sprints, a roadmap and burndown charts. It runs in your browser with no account, and can use a GitHub or GitLab repository to share work."
+    />
+    <meta property="og:url" content="https://kanbo.maxgfr.fr/" />
+    <meta property="og:image" content="https://kanbo.maxgfr.fr/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Kanbo",
+        "url": "https://kanbo.maxgfr.fr/",
+        "description": "A free kanban board with sprints, a roadmap and burndown charts. It runs in your browser with no account, and can use a GitHub or GitLab repository to share work.",
+        "image": "https://kanbo.maxgfr.fr/og.png",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Any",
+        "inLanguage": ["en"],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "sameAs": "https://github.com/maxgfr/kanbo",
+        "author": {
+          "@type": "Person",
+          "name": "Maxime Golfier",
+          "url": "https://maxgfr.fr/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Kanbo: kanban, sprints and roadmap in your browser</h1>
+      <p>
+        A project board that keeps its data on your machine, or in a GitHub or GitLab repository you
+        choose. Kanbo needs JavaScript. <a href="./about/">Read how it works</a>.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

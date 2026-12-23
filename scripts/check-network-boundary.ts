@@ -159,8 +159,10 @@ function checkDocument(html: string, document: string, expected: string): string
   }
 
   // An inline script would be blocked by our own script-src anyway; finding one
-  // means a plugin is emitting code that will silently never run.
-  if (/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(html)) {
+  // means a plugin is emitting code that will silently never run. Structured data
+  // for search engines is the one exception: it is data, never executed.
+  const code = html.replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '')
+  if (/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?\S[\s\S]*?<\/script>/i.test(code)) {
     fail(`${document} contains an inline script, which script-src 'self' will block.`)
   }
 
@@ -181,6 +183,15 @@ async function checkDocuments(): Promise<void> {
   } catch {
     fail(`Both documents must exist in ${relative(ROOT, DIST)}. Run the build first.`)
     return
+  }
+
+  // Search engines get one address: the strict document, under its canonical URL.
+  const noindex = '<meta name="robots" content="noindex" />'
+  if (strictHtml.includes(noindex) || !strictHtml.includes('href="https://kanbo.maxgfr.fr/"')) {
+    fail(`${STRICT_DOCUMENT} must name its canonical address and let search engines read it.`)
+  }
+  if (!connectedHtml.includes(noindex)) {
+    fail(`${CONNECTED_DOCUMENT} must tell search engines to leave it out.`)
   }
 
   const strict = checkDocument(strictHtml, STRICT_DOCUMENT, policyFor('local'))
