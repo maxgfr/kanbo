@@ -8,6 +8,8 @@ There is no server, no account and no database of ours. Kanbo runs in two modes,
 
 **Local** — the default. Everything lives in your browser, in IndexedDB and in clear: like any site's data, it is protected by your device account and nothing more, and other pages of the same origin could read it. The page is served with `connect-src 'none'`, so it _cannot_ make a network request: not to us, not to anyone. Nothing to trust, because nothing is possible.
 
+Several tabs may show the same project: each write brings along what the others have stored. This browser holds the only copy, so export it now and then — a new browser opens that file directly from its first screen.
+
 **Repository** — a git repo becomes the source of truth, which gives you multiple devices and multiple people without a backend. The page may then reach exactly one host: the forge you named. Nothing else. **GitHub and GitLab** are both implemented, including self-hosted instances; they sit behind one interface, so switching changes the connector and nothing else.
 
 Switching modes is a setting, and it reloads the page — because the guarantee is a property of the document, not of our code. The URL tells you which mode you are in.
