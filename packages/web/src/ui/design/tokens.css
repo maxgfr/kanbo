@@ -34,7 +34,8 @@
 
   --ink: #e8ecf1;
   --ink-muted: #9aa5b3;
-  --ink-faint: #6b7684;
+  /* The quietest text still has to be read: 5.1:1 on a raised surface. */
+  --ink-faint: #8a95a3;
 
   /*
    * Status codes, straight off the board. Each one means exactly one thing
@@ -44,7 +45,7 @@
   --signal-boarding: #4a9eff; /* in progress */
   --signal-departed: #3fb950; /* done */
   --signal-delayed: #d29922; /* at risk, over WIP */
-  --signal-cancelled: #f85149; /* blocked, overdue */
+  --signal-cancelled: #ff6a61; /* blocked, overdue */
   --signal-scheduled: #7d8590; /* todo */
 
   /* Tinted from the signal hue, never grey-on-colour. */
@@ -95,11 +96,11 @@
 
   --ink: #1b1f24;
   --ink-muted: #57606a;
-  --ink-faint: #7b8794;
+  --ink-faint: #626c77;
 
   --signal-boarding: #0969da;
   --signal-departed: #1a7f37;
-  --signal-delayed: #9a6700;
+  --signal-delayed: #8f5f00;
   --signal-cancelled: #cf222e;
   --signal-scheduled: #6e7781;
 

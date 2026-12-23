@@ -75,7 +75,7 @@ export function MetricsView({ project }: { readonly project: Project }) {
         style={{
           display: 'grid',
           gap: 'var(--space-5)',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(20rem, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(20rem, 100%), 1fr))',
           maxWidth: '84rem',
         }}
       >

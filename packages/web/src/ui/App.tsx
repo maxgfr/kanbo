@@ -250,7 +250,7 @@ export function App() {
         <span className="kb-spacer" />
         <Button variant="quiet" icon="search" onClick={() => setPaletteOpen(true)}>
           Search
-          <span className="data kb-muted" style={{ fontSize: 'var(--step--1)' }}>
+          <span className="kb-topbar__key data kb-muted" style={{ fontSize: 'var(--step--1)' }}>
             &#8984;K
           </span>
         </Button>
@@ -463,7 +463,13 @@ function FirstRun() {
       </p>
 
       <form
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', width: '18rem' }}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--space-3)',
+          width: '18rem',
+          maxWidth: '100%',
+        }}
         onSubmit={(event) => {
           event.preventDefault()
           keepStorage()
@@ -503,7 +509,7 @@ function FirstRun() {
         </Button>
       </form>
 
-      <div className="kb-field" style={{ width: '18rem', alignItems: 'center' }}>
+      <div className="kb-field" style={{ width: '18rem', maxWidth: '100%', alignItems: 'center' }}>
         <span className="kb-muted">Or bring back a project from its JSON export.</span>
         <ImportFile label="Open an export" />
       </div>
@@ -518,6 +524,7 @@ function FirstRun() {
             borderTop: '1px solid var(--rule)',
             paddingTop: 'var(--space-5)',
             width: '22rem',
+            maxWidth: '100%',
           }}
         >
           <p className="kb-muted" style={{ margin: 0 }}>

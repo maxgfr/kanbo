@@ -44,7 +44,8 @@
 }
 
 .kb-button--primary {
-  color: #fff;
+  /* White on this blue is 2.8:1; the dark ink of the board is 6.4:1. */
+  color: #0b1a2b;
   background: var(--signal-boarding);
   border-color: transparent;
 }
@@ -54,7 +55,7 @@
 }
 
 .kb-button--primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--signal-boarding) 86%, black);
+  background: color-mix(in oklab, var(--signal-boarding) 92%, black);
   border-color: transparent;
 }
 
@@ -169,6 +170,13 @@
   height: 48px;
   border-bottom: 1px solid var(--rule);
   background: var(--surface);
+}
+
+.kb-topbar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kb-sidebar {
@@ -1127,6 +1135,10 @@
   color: var(--ink);
 }
 
+.kb-filter:has(.kb-filter__input:focus) {
+  border-bottom-color: var(--focus);
+}
+
 .kb-filter__hints {
   display: flex;
   gap: var(--space-1);
@@ -1245,4 +1257,177 @@
   color: var(--ink);
   background: var(--signal-boarding-dim);
   border-color: color-mix(in oklab, var(--signal-boarding) 30%, transparent);
+}
+
+/* ------------------------------------------------- long words, any script */
+
+.kb-md,
+.kb-card__title,
+.kb-comment,
+.kb-history__entry,
+.kb-empty__title,
+.kb-panel__body p {
+  overflow-wrap: anywhere;
+}
+
+/* Arabic and Hebrew start from their own side, line by line. */
+.kb-card__title,
+.kb-list__title,
+.kb-md p,
+.kb-md li,
+.kb-input:not([type='number'], [type='date']),
+.kb-textarea {
+  unicode-bidi: plaintext;
+}
+
+/* ----------------------------------------------------------- shared board */
+
+.kb-shell--shared {
+  grid-template-columns: 1fr;
+}
+
+/* ------------------------------------------------------------------ phone */
+
+/*
+ * One column. The sidebar becomes a strip under the top bar, because a list of
+ * views 240px wide leaves a phone a third of a card to show.
+ */
+@media (max-width: 45rem) {
+  .kb-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .kb-shell[data-unsaved] {
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  .kb-shell--shared {
+    grid-template-rows: auto 1fr;
+  }
+
+  .kb-main {
+    min-height: 0;
+  }
+
+  .kb-topbar {
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-3);
+    height: 52px;
+  }
+
+  /* The words stay in the document, where a screen reader finds them. */
+  .kb-topbar .kb-button {
+    font-size: 0;
+    gap: 0;
+    flex: 0 0 auto;
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+
+  .kb-topbar__key {
+    display: none;
+  }
+
+  .kb-sidebar {
+    flex-direction: row;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-2);
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+    overflow: auto hidden;
+  }
+
+  .kb-sidebar > div {
+    display: flex;
+    flex: 0 0 auto;
+  }
+
+  .kb-sidebar > div + div {
+    border-left: 1px solid var(--rule);
+    padding-left: var(--space-3);
+  }
+
+  .kb-nav__label {
+    display: none;
+  }
+
+  .kb-nav__item {
+    width: auto;
+    white-space: nowrap;
+    min-height: 40px;
+  }
+
+  .kb-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-inline: var(--space-3);
+  }
+
+  .kb-toolbar__group {
+    flex: 0 0 auto;
+  }
+
+  .kb-filter {
+    flex-direction: column;
+    align-items: stretch;
+    padding-inline: var(--space-3);
+  }
+
+  .kb-filter__hints {
+    overflow-x: auto;
+  }
+
+  .kb-filter__hints > * {
+    flex: 0 0 auto;
+  }
+
+  .kb-board {
+    padding: var(--space-3);
+  }
+
+  .kb-list__row {
+    flex-wrap: wrap;
+  }
+
+  .kb-list__title {
+    flex: 1 1 60%;
+  }
+}
+
+/* ----------------------------------------------------------------- finger */
+
+@media (pointer: coarse) {
+  .kb-button,
+  .kb-palette__row,
+  .kb-list__toggle {
+    min-height: 40px;
+  }
+
+  .kb-button--quiet {
+    min-width: 40px;
+    justify-content: center;
+  }
+
+  .kb-palette__hint {
+    min-height: 32px;
+    padding-inline: var(--space-3);
+  }
+
+  .kb-token__remove {
+    min-width: 24px;
+    min-height: 24px;
+    justify-content: center;
+  }
+
+  /* Below 16px, iOS zooms the page into a field and leaves it zoomed. */
+  .kb-input,
+  .kb-select,
+  .kb-textarea,
+  .kb-toolbar select,
+  .kb-filter__input,
+  .kb-palette__input {
+    font-size: 16px;
+  }
 }

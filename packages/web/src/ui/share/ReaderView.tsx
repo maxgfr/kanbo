@@ -88,7 +88,13 @@ export function ReaderView({ link }: { readonly link: ShareLink }) {
       </p>
 
       <div
-        style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', width: '22rem' }}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 'var(--space-3)',
+          width: '22rem',
+          maxWidth: '100%',
+        }}
       >
         {needsFile && (
           <div className="kb-field">
@@ -179,7 +185,7 @@ function SharedBoard({ payload }: { readonly payload: SharePayload }) {
   const day = localDay(Date.now())
 
   return (
-    <div className="kb-shell" style={{ gridTemplateColumns: '1fr' }}>
+    <div className="kb-shell kb-shell--shared">
       <header className="kb-topbar">
         <Icon name="lock" size={16} />
         <strong style={{ letterSpacing: '-0.02em' }}>{project.name || 'Shared board'}</strong>

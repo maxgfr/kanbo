@@ -225,7 +225,8 @@ function ColumnRow({
           {...attributes}
           {...listeners}
           className="kb-muted"
-          style={{ cursor: 'grab', display: 'inline-flex' }}
+          // Without this a finger on the handle scrolls the panel instead.
+          style={{ cursor: 'grab', display: 'inline-flex', touchAction: 'none' }}
           aria-roledescription="drag handle"
           aria-label={`Reorder ${status.name}. Press space to pick up.`}
         >

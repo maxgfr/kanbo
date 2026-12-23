@@ -19,6 +19,27 @@ import { type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRe
  * an inner handler that calls `stopPropagation` is the end of the matter —
  * which is the ordinary meaning of "I handled that", and now it holds.
  */
+const REACHABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex="0"]'
+
+/**
+ * Tab goes round inside the dialog instead of on to the page behind it, which
+ * `aria-modal` says is not there.
+ */
+function keepInside(panel: HTMLElement | null, event: ReactKeyboardEvent): void {
+  const stops = [...(panel?.querySelectorAll<HTMLElement>(REACHABLE) ?? [])].filter(
+    (stop) => stop.tabIndex >= 0,
+  )
+  const [first, last] = [stops[0], stops.at(-1)]
+  if (!first || !last) return
+
+  const at = document.activeElement
+  const leaving = event.shiftKey ? at === first || at === panel : at === last
+  if (!leaving) return
+  event.preventDefault()
+  ;(event.shiftKey ? last : first).focus()
+}
+
 export function useDialog<T extends HTMLElement>(onClose: () => void) {
   const ref = useRef<T>(null)
 
@@ -40,6 +61,7 @@ export function useDialog<T extends HTMLElement>(onClose: () => void) {
 
   const onKeyDown = useCallback(
     (event: ReactKeyboardEvent) => {
+      if (event.key === 'Tab') keepInside(ref.current, event)
       if (event.key !== 'Escape') return
       event.stopPropagation()
       onClose()
