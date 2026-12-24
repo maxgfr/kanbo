@@ -1253,7 +1253,7 @@ export const COMMANDS: Record<string, Command> = {
         return
       }
 
-      const apply = context.flags.has('apply')
+      const apply = context.flags.bool('apply') ?? false
       const { result } = await issuesReconcile(context.workspace, apply)
       const explainDoubt = () => {
         const doubt = unconfirmedNotice(result.plan)
