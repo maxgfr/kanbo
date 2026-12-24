@@ -1,6 +1,8 @@
 # Kanbo
 
-Local-first project management. Kanban, sprints and roadmap in your browser, with a git repo as the only backend.
+A project board that runs in your browser: move cards across columns, plan sprints and see the roadmap. Your work stays on your device, or in your own git repository when you want to share it.
+
+[![Demo: a finished card is dragged to Done, the card it blocked is free, a new card is added, then the sprint chart and the roadmap](docs/demo.webp)](https://kanbo.maxgfr.fr/)
 
 **[Open Kanbo](https://kanbo.maxgfr.fr/)** · [What it does, and its limits](https://kanbo.maxgfr.fr/about/)
 
