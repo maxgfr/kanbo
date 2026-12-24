@@ -11,7 +11,7 @@
  * reached for `indexedDB` or `window` even once, none of this would compile.
  */
 import { randomUUID, randomBytes } from 'node:crypto'
-import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type { Clock, Ports, Random, Storage } from '@kanbo/core'
@@ -44,9 +44,20 @@ export function fileStorage(root: string): Storage {
         return null
       }
     },
+    // Written beside, then put in place in one step: another command, or an
+    // interruption, never meets half a value.
     async set(key, value) {
       await mkdir(dirname(pathFor(key)), { recursive: true })
-      await writeFile(pathFor(key), value)
+      const path = await realpath(pathFor(key)).catch(() => pathFor(key))
+      const mode = (await stat(path).catch(() => null))?.mode
+      const draft = `${path}.${randomUUID()}.tmp`
+      try {
+        await writeFile(draft, value, mode === undefined ? {} : { mode })
+        await rename(draft, path)
+      } catch (error) {
+        await rm(draft, { force: true })
+        throw error
+      }
     },
     async delete(key) {
       await rm(pathFor(key), { force: true })
