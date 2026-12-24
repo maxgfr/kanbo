@@ -80,6 +80,37 @@ describe('reading', () => {
     expect((await gitHubProvider(http, config).readFile('m.json'))?.content).toBe('{"format":1}')
   })
 
+  it('fetches the content GitHub leaves out of a file above 1 MB', async () => {
+    // The answer is a 200 with an empty content and "none" as its encoding. Read
+    // as an empty file, the next push would write over everything it holds.
+    const { http, calls } = fakeHttp([
+      {
+        status: 200,
+        body: JSON.stringify({ content: '', encoding: 'none', size: 1_200_000, sha: 'big' }),
+      },
+      { status: 200, body: JSON.stringify({ content: encodeBase64('line\n'), sha: 'big' }) },
+    ])
+    expect(await gitHubProvider(http, config).readFile('a.ndjson')).toEqual({
+      path: 'a.ndjson',
+      content: 'line\n',
+      sha: 'big',
+    })
+    expect(calls[1]?.url).toBe('https://api.github.com/repos/acme/board/git/blobs/big')
+  })
+
+  it('never takes a large file it could not fetch for an empty one', async () => {
+    const large = JSON.stringify({ content: '', encoding: 'none', size: 1_200_000, sha: 'big' })
+    for (const status of [404, 500]) {
+      const { http } = fakeHttp([
+        { status: 200, body: large },
+        { status, body: '{}' },
+      ])
+      await expect(gitHubProvider(http, config).readFile('a.ndjson')).rejects.toBeInstanceOf(
+        ProviderError,
+      )
+    }
+  })
+
   it('reports a missing file as absent rather than as a failure', async () => {
     // The normal state of a first sync: nothing has been written yet.
     const { http } = fakeHttp([{ status: 404, body: '{"message":"Not Found"}' }])

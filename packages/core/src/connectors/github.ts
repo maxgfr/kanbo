@@ -57,6 +57,25 @@ export function gitHubProvider(http: Http, config: GitHubConfig): GitProvider & 
     throw new ProviderError(`GitHub returned ${status} while trying to ${action}.`, status)
   }
 
+  /**
+   * The content of a file between 1 and 100 MB.
+   *
+   * The Contents API answers 200 for one of those too, with an empty content.
+   * Taken at its word, a long history would look like an empty file: the other
+   * devices would stop hearing of it, and the next push would write over it.
+   */
+  const readBlob = async (sha: string, path: string): Promise<string> => {
+    const url = `${repo}/git/blobs/${encodeURIComponent(sha)}`
+    const response = await http.request(url, { method: 'GET', headers: headers() })
+    if (response.status >= 400) fail(response.status, `read ${path}`)
+
+    const payload = JSON.parse(response.body) as { content?: unknown } | null
+    if (typeof payload?.content !== 'string') {
+      throw new ProviderError(`GitHub did not send the content of ${path}.`, response.status)
+    }
+    return decodeBase64(payload.content)
+  }
+
   return {
     id: 'github',
     apiBaseUrl: config.apiBaseUrl,
@@ -77,7 +96,10 @@ export function gitHubProvider(http: Http, config: GitHubConfig): GitProvider & 
       const record = payload as Record<string, unknown>
       if (typeof record['content'] !== 'string' || typeof record['sha'] !== 'string') return null
 
-      return { path, content: decodeBase64(record['content']), sha: record['sha'] }
+      const sha = record['sha']
+      if (record['encoding'] === 'none') return { path, content: await readBlob(sha, path), sha }
+
+      return { path, content: decodeBase64(record['content']), sha }
     },
 
     async writeFile(request: WriteRequest) {
