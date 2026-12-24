@@ -166,6 +166,19 @@ describe('an issue number from another repository', () => {
     expect(plan).toEqual({ ...NOTHING, unconfirmed: [{ item: project.items[0], issue: open }] })
   })
 
+  it('is not made newer than the issue by the confirmation', () => {
+    // Open here and closed there since: the closure is the latest thing anybody
+    // did. Saying "yes, the same issue" must not reopen it.
+    const project = projectWith(
+      { kind: 'item.create', item: anItem('1', { fields: { [ISSUE_FIELD]: 1 }, updatedAt: 1 }) },
+      ...operationsForLink('1', 1, REPOSITORY),
+    )
+    const closed = anIssue(1, { state: 'closed', updatedAt: 5 })
+    const plan = planIssueSync(project, [closed], DONE, REPOSITORY)
+    expect(plan.toPush).toEqual([])
+    expect(plan.toUpdate).toEqual([{ item: project.items[0], issue: closed }])
+  })
+
   it('counts from the moment somebody confirms it', () => {
     const project = projectWith(
       {

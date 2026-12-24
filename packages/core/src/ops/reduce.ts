@@ -12,10 +12,20 @@
  * only the keys it carries, so folding in order leaves each field holding the
  * value written by the last operation that named it.
  */
+import { ISSUE_FIELD, ISSUE_REPOSITORY_FIELD } from '../connectors/issues.ts'
 import { EMPTY_PROJECT } from '../model/project.ts'
 import type { Item, Project } from '../model/types.ts'
 import { sortOperations } from './log.ts'
 import type { Operation } from './types.ts'
+
+/**
+ * Fields that say which issue a card mirrors, not what the card says.
+ *
+ * Reconciliation compares `updatedAt` with the issue's own, and the newer side
+ * wins. Confirming a link is not an edit of the card: counted as one, it made an
+ * old card win over an issue closed since, and reopened it.
+ */
+const LINK_FIELDS: ReadonlySet<string> = new Set([ISSUE_FIELD, ISSUE_REPOSITORY_FIELD])
 
 /** Replace an entity in a list by id, or append it when it is new. */
 function upsert<T extends { readonly id: string }>(list: readonly T[], entity: T): readonly T[] {
@@ -87,6 +97,11 @@ function applyMove(project: Project, operation: Operation & { kind: 'item.move' 
   })
 }
 
+/** When a field operation changed the card itself; 0, before anything, when it did not. */
+function editedAt(operation: Operation & { kind: 'item.setField' }): number {
+  return LINK_FIELDS.has(operation.fieldId) ? 0 : operation.at
+}
+
 function applyOne(project: Project, operation: Operation): Project {
   switch (operation.kind) {
     case 'project.set':
@@ -112,7 +127,7 @@ function applyOne(project: Project, operation: Operation): Project {
       return applyMove(project, operation)
 
     case 'item.setField':
-      return patchItem(project, operation.itemId, operation.at, (item) => ({
+      return patchItem(project, operation.itemId, editedAt(operation), (item) => ({
         ...item,
         fields: { ...item.fields, [operation.fieldId]: operation.value },
       }))
