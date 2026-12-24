@@ -223,12 +223,15 @@ export async function push(
 
   const existing = await provider.readFile(path)
   const there = readLog(existing?.content ?? '')
-  const merged = mergeLogs(there.operations, mine)
+  // Merged once by itself: a line the file holds twice is one operation, and
+  // counting it as two would hide a new one below.
+  const held = mergeLogs(there.operations)
+  const merged = mergeLogs(held, mine)
 
   // Nothing new: writing anyway would add an empty commit to the history for
   // every poll, which makes the repository useless to read. A device that has
   // written nothing yet needs no file either.
-  if (merged.length === there.operations.length) {
+  if (merged.length === held.length) {
     return { pushed: 0, log: merged }
   }
 
@@ -248,7 +251,7 @@ export async function push(
     throw error
   }
 
-  return { pushed: merged.length - there.operations.length, log: merged }
+  return { pushed: merged.length - held.length, log: merged }
 }
 
 /** Record which devices exist, so a fresh clone knows where to look. */

@@ -138,6 +138,20 @@ describe('push', () => {
     expect(result.log).toHaveLength(2)
   })
 
+  it('writes a new change even when the file holds another one twice', async () => {
+    // Merged by hand, a line can be doubled. Counting lines, the new change and
+    // the repeated one cancelled out and nothing was written.
+    const first = op('device-a', 10, { kind: 'item.create', item: anItem('1') })
+    const second = op('device-a', 11, { kind: 'item.create', item: anItem('2') })
+    const path = opsPathFor('device-a')
+    const { provider, files } = fakeRepo({
+      [path]: `${JSON.stringify(first)}\n${JSON.stringify(first)}`,
+    })
+
+    expect((await push(provider, 'device-a', [first, second])).pushed).toBe(1)
+    expect(parseLog(files.get(path)!.content)).toEqual([first, second])
+  })
+
   it('recovers from a concurrent write by re-reading and merging', async () => {
     const { provider, files } = fakeRepo()
     await push(provider, 'device-a', [op('device-a', 1, { kind: 'item.delete', itemId: 'x' })])
