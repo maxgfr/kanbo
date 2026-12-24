@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.13](https://github.com/maxgfr/kanbo/compare/v0.4.12...v0.4.13) (2026-12-24)
+
+
+### Bug Fixes
+
+* **cli:** write nothing when issues is told --apply=false ([d19cf5e](https://github.com/maxgfr/kanbo/commit/d19cf5e246d8a48da752a2056c45e67996e0dff6))
+* **github:** read files above 1 MB instead of taking them for empty ([2e927d0](https://github.com/maxgfr/kanbo/commit/2e927d0a7521d3deeb3bd93bf16049a24fc5c7fb))
+* **issues:** do not reopen a closed issue when its link is confirmed ([b048970](https://github.com/maxgfr/kanbo/commit/b048970b2d45051554ece0c3e2e09b5fa22c2362))
+* **storage:** replace a value in one step, so nothing reads or keeps half a log ([041b46d](https://github.com/maxgfr/kanbo/commit/041b46d40ef15b3043b2f59c3266df78943cb400))
+* **sync:** push a new change even when the file holds another one twice ([fcad8c2](https://github.com/maxgfr/kanbo/commit/fcad8c2b8e9689af14f06d744220093429d8695b))
+* **workspace:** keep what another command saved while this one was waiting ([8035c16](https://github.com/maxgfr/kanbo/commit/8035c163e44fd7c11bc5007c162edd431f9eeed4))
+* **workspace:** refuse a reference that two cards share ([19597ad](https://github.com/maxgfr/kanbo/commit/19597adb4fb9bc11df48085d824cd08b75b0be9b))
+
 ## [0.4.12](https://github.com/maxgfr/kanbo/compare/v0.4.11...v0.4.12) (2026-12-24)
 
 
