@@ -13,7 +13,15 @@
 import type { Http } from '../ports/index.ts'
 import type { IssueConnector, RemoteIssue, RemotePullRequest } from './issues.ts'
 import { decodeBase64, encodeBase64 } from './base64.ts'
-import { ConflictError, type GitProvider, ProviderError, type WriteRequest } from './provider.ts'
+import {
+  ConflictError,
+  type GitProvider,
+  PER_PAGE,
+  ProviderError,
+  type WriteRequest,
+  allPages,
+  onceEach,
+} from './provider.ts'
 
 export type GitHubConfig = {
   /** e.g. `https://api.github.com`, or a GitHub Enterprise host. */
@@ -153,26 +161,31 @@ export function gitHubProvider(http: Http, config: GitHubConfig): GitProvider & 
     // ---------------------------------------------------------- issues
 
     async listIssues({ since } = {}) {
-      const query = new URLSearchParams({ state: 'all', per_page: '100' })
+      const query = new URLSearchParams({ state: 'all', per_page: String(PER_PAGE) })
       if (since !== undefined) query.set('since', new Date(since).toISOString())
 
-      const response = await http.request(`${repo}/issues?${query.toString()}`, {
-        method: 'GET',
-        headers: headers(),
-      })
-      if (response.status >= 400) fail(response.status, 'list issues')
+      const entries = await allPages(async (page) => {
+        query.set('page', String(page))
+        const response = await http.request(`${repo}/issues?${query.toString()}`, {
+          method: 'GET',
+          headers: headers(),
+        })
+        if (response.status >= 400) fail(response.status, 'list issues')
 
-      const payload: unknown = JSON.parse(response.body)
-      if (!Array.isArray(payload)) return []
+        const payload: unknown = JSON.parse(response.body)
+        return Array.isArray(payload) ? payload : []
+      })
 
       // GitHub returns pull requests from the issues endpoint. They are a
       // different thing on the board and importing them as cards would double
       // every piece of work in flight.
-      return payload
-        .filter(
-          (entry) => typeof entry === 'object' && entry !== null && !('pull_request' in entry),
-        )
-        .map(toIssue)
+      return onceEach(
+        entries
+          .filter(
+            (entry) => typeof entry === 'object' && entry !== null && !('pull_request' in entry),
+          )
+          .map(toIssue),
+      )
     },
 
     async createIssue(input) {

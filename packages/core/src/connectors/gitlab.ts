@@ -20,7 +20,15 @@
 import type { Http } from '../ports/index.ts'
 import { decodeBase64, encodeBase64 } from './base64.ts'
 import type { IssueConnector, RemoteIssue, RemotePullRequest } from './issues.ts'
-import { ConflictError, type GitProvider, ProviderError, type WriteRequest } from './provider.ts'
+import {
+  ConflictError,
+  type GitProvider,
+  PER_PAGE,
+  ProviderError,
+  type WriteRequest,
+  allPages,
+  onceEach,
+} from './provider.ts'
 
 export type GitLabConfig = {
   /** e.g. `https://gitlab.com/api/v4`, or a self-hosted instance. */
@@ -144,17 +152,21 @@ export function gitLabProvider(http: Http, config: GitLabConfig): GitProvider & 
     // ------------------------------------------------------------- issues
 
     async listIssues({ since } = {}) {
-      const query = new URLSearchParams({ scope: 'all', per_page: '100' })
+      const query = new URLSearchParams({ scope: 'all', per_page: String(PER_PAGE) })
       if (since !== undefined) query.set('updated_after', new Date(since).toISOString())
 
-      const response = await http.request(`${base}/issues?${query.toString()}`, {
-        method: 'GET',
-        headers: headers(),
-      })
-      if (response.status >= 400) fail(response.status, 'list issues')
+      const entries = await allPages(async (page) => {
+        query.set('page', String(page))
+        const response = await http.request(`${base}/issues?${query.toString()}`, {
+          method: 'GET',
+          headers: headers(),
+        })
+        if (response.status >= 400) fail(response.status, 'list issues')
 
-      const payload: unknown = JSON.parse(response.body)
-      return Array.isArray(payload) ? payload.map(toIssue) : []
+        const payload: unknown = JSON.parse(response.body)
+        return Array.isArray(payload) ? payload : []
+      })
+      return onceEach(entries.map(toIssue))
     },
 
     async createIssue(input) {

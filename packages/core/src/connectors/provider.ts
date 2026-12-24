@@ -56,6 +56,33 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * Every entry of a list the forge hands over a hundred at a time.
+ *
+ * A page that is not full is the last one. An entry created meanwhile pushes
+ * the others down, so one of them can come back on the next page.
+ */
+export async function allPages(
+  readPage: (page: number) => Promise<readonly unknown[]>,
+): Promise<readonly unknown[]> {
+  const entries: unknown[] = []
+  for (let page = 1; ; page++) {
+    const found = await readPage(page)
+    entries.push(...found)
+    if (found.length < PER_PAGE) return entries
+  }
+}
+
+/** What both forges give at most. */
+export const PER_PAGE = 100
+
+/** Each issue once, by its number. */
+export function onceEach<T extends { readonly number: number }>(
+  issues: readonly T[],
+): readonly T[] {
+  return [...new Map(issues.map((issue) => [issue.number, issue])).values()]
+}
+
 export type ProviderId = 'github' | 'gitlab' | 'gitea'
 
 export interface GitProvider {

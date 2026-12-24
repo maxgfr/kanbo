@@ -281,6 +281,21 @@ describe('issues', () => {
     expect(calls[0]?.url).toContain('since=2026-08-01T00%3A00%3A00.000Z')
   })
 
+  it('reads every page, and an issue that two pages hold once', async () => {
+    const page = (first: number, count: number) =>
+      JSON.stringify(Array.from({ length: count }, (_, at) => ({ number: first - at })))
+    const { http, calls } = fakeHttp([
+      { status: 200, body: page(230, 100) },
+      { status: 200, body: page(131, 100) },
+      { status: 200, body: page(31, 31) },
+    ])
+    const issues = await gitHubProvider(http, config).listIssues({})
+    expect(issues.map((issue) => issue.number).toSorted((a, b) => a - b)).toEqual(
+      Array.from({ length: 230 }, (_, at) => at + 1),
+    )
+    expect(calls.map(({ url }) => new URL(url).searchParams.get('page'))).toEqual(['1', '2', '3'])
+  })
+
   it('creates and updates through the issues endpoint', async () => {
     const { http, calls } = fakeHttp([
       { status: 201, body: JSON.stringify({ number: 7, title: 'New', state: 'open' }) },

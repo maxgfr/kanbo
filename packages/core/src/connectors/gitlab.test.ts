@@ -189,6 +189,18 @@ describe('issues', () => {
     expect((await gitLabProvider(http, config).listIssues({}))[0]?.state).toBe('open')
   })
 
+  it('reads every page', async () => {
+    const { http, calls } = fakeHttp([
+      {
+        status: 200,
+        body: JSON.stringify(Array.from({ length: 100 }, (_, at) => ({ iid: at + 2 }))),
+      },
+      { status: 200, body: '[{"iid":1}]' },
+    ])
+    expect(await gitLabProvider(http, config).listIssues({})).toHaveLength(101)
+    expect(calls.map(({ url }) => new URL(url).searchParams.get('page'))).toEqual(['1', '2'])
+  })
+
   it('closes an issue with a verb, because GitLab ignores a state', async () => {
     const { http, calls } = fakeHttp([{ status: 200, body: '{"iid":12,"state":"closed"}' }])
     await gitLabProvider(http, config).updateIssue(12, { state: 'closed' })
