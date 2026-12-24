@@ -1225,8 +1225,8 @@ export const COMMANDS: Record<string, Command> = {
             ? `Already up to date: ${result.total} operations.`
             : `Merged ${result.added} operation(s) from the repository; ${result.total} in total.`,
         )
-        if (result.notice !== null) context.out(result.notice)
       })
+      if (result.notice !== null) throw new KanboError(result.notice)
     },
   },
 
@@ -1289,10 +1289,11 @@ export const COMMANDS: Record<string, Command> = {
         context.out(
           `Imported ${result.imported}, updated ${result.updated}, pushed ${result.pushed}.`,
         )
-        const refused = failedNotice(result.failed)
-        if (refused !== null) context.out(refused)
         explainDoubt()
       })
+      // What was done is said first: the rest of the plan went through.
+      const refused = failedNotice(result.failed)
+      if (refused !== null) throw new KanboError(refused)
     },
   },
 
