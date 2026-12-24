@@ -71,14 +71,25 @@ function one<T extends { readonly id: string }>(
   )
 }
 
-/** A card, by its reference (`APL-12`) or its id. Case does not matter. */
+/**
+ * A card, by its reference (`APL-12`) or its id. Case does not matter.
+ *
+ * Two devices that were offline can give the same reference to two cards, so a
+ * reference can be ambiguous too, and then only the id says which.
+ */
 export function resolveItem(project: Project, wanted: string): Item {
   const target = wanted.trim()
-  const byRef = project.items.find((item) => fold(item.ref) === fold(target))
-  if (byRef) return byRef
-
   const byId = project.items.find((item) => item.id === target)
   if (byId) return byId
+
+  const byRef = project.items.filter((item) => fold(item.ref) === fold(target))
+  if (byRef.length === 1) return byRef[0]!
+  if (byRef.length > 1) {
+    throw new KanboError(
+      `More than one item is called "${target}". Say which by id.`,
+      byRef.map((item) => `${item.id}  ${item.ref}  ${item.title}`),
+    )
+  }
 
   throw new KanboError(
     `No item called "${target}".`,

@@ -122,4 +122,22 @@ describe('resolving an item', () => {
       expect((error as KanboError).candidates).toEqual(['References look like APL-1.'])
     }
   })
+
+  /**
+   * Two devices offline both hand out the next reference, and `kanbo rm APL-1`
+   * then deleted whichever card came first.
+   */
+  it('refuses a reference two cards share, and names them both', () => {
+    const twice = projectWith({ items: [item('x1', 'APL-1'), item('x2', 'APL-1')] })
+    try {
+      resolveItem(twice, 'APL-1')
+      expect.unreachable('should have refused')
+    } catch (error) {
+      expect((error as KanboError).candidates.map((line) => line.split(' ')[0])).toEqual([
+        'x1',
+        'x2',
+      ])
+    }
+    expect(resolveItem(twice, 'x2').id).toBe('x2')
+  })
 })
