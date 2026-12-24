@@ -16,6 +16,7 @@ import {
   operationsForLink,
   operationsForSync,
   planIssueSync,
+  pushStates,
   typeFromLabels,
 } from './issues.ts'
 
@@ -132,6 +133,64 @@ describe('planIssueSync', () => {
     const project = projectWith({ kind: 'item.create', item: anItem('1') })
     const plan = planIssueSync(project, [], DONE, REPOSITORY)
     expect(plan).toEqual(NOTHING)
+  })
+})
+
+describe('a card whose text was edited here', () => {
+  const log = [
+    ...statusOperations(),
+    op('a', 10, {
+      kind: 'item.create',
+      item: anItem('1', { title: 'Issue 1', description: 'Before', fields: HERE }),
+    }),
+    op(
+      'a',
+      11,
+      {
+        kind: 'item.set',
+        itemId: '1',
+        patch: { title: 'Renamed here', description: 'After' },
+      },
+      2000,
+    ),
+  ]
+  const sync = async (issue: RemoteIssue, operations = log) => {
+    const plan = planIssueSync(reduceOperations(operations), [issue], DONE, REPOSITORY, operations)
+    let written = issue
+    await pushStates(
+      {
+        updateIssue: async (_, patch) => (written = { ...written, ...patch, updatedAt: 3000 }),
+      },
+      plan,
+    )
+    return { plan, issue: written }
+  }
+
+  it('sends it to the issue, and keeps it on the next sync', async () => {
+    const first = await sync(anIssue(1, { body: 'Before', updatedAt: 1000 }))
+    expect(first.issue).toMatchObject({ title: 'Renamed here', body: 'After', state: 'open' })
+    // The forge is the newer side now: it must not hold the old text.
+    expect((await sync(first.issue)).plan).toEqual(NOTHING)
+  })
+
+  it('sends it along with the state, which makes the issue the newer side too', async () => {
+    const moved = [
+      ...log,
+      op('a', 12, { kind: 'item.move', itemId: '1', statusId: 'done', order: 'a' }, 2500),
+    ]
+    const first = await sync(anIssue(1, { body: 'Before', updatedAt: 1000 }), moved)
+    expect(first.issue).toMatchObject({ title: 'Renamed here', body: 'After', state: 'closed' })
+    expect((await sync(first.issue, moved)).plan).toEqual(NOTHING)
+  })
+
+  it('does not write over a text that nobody here has seen', async () => {
+    const { plan, issue } = await sync(
+      anIssue(1, { title: 'Renamed there', body: 'Before', updatedAt: 1000 }),
+    )
+    expect(plan.toPush).toEqual([
+      { item: expect.anything(), number: 1, state: 'open', body: 'After' },
+    ])
+    expect(issue.title).toBe('Renamed there')
   })
 })
 

@@ -72,7 +72,13 @@ export async function syncIssues(store: Store): Promise<IssueSyncReport> {
     }
   }
 
-  const plan = planIssueSync(project, issues, doneStatuses, built.provider.repository)
+  const plan = planIssueSync(
+    project,
+    issues,
+    doneStatuses,
+    built.provider.repository,
+    store.getLog(),
+  )
   const ports = createPorts()
   const doubt = unconfirmedNotice(plan)
   const reportFor = (pushed: number, failed: readonly FailedPush[]) => {

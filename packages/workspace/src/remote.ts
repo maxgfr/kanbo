@@ -206,7 +206,7 @@ export async function issuesReconcile(
   )
 
   const issues: readonly RemoteIssue[] = await provider.listIssues({})
-  const plan = planIssueSync(project, issues, doneStatuses, provider.repository)
+  const plan = planIssueSync(project, issues, doneStatuses, provider.repository, workspace.log)
 
   if (!apply) {
     return {

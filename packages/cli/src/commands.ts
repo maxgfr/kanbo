@@ -1279,7 +1279,13 @@ export const COMMANDS: Record<string, Command> = {
             context.out(`  update  ${pad(item.ref, 10)} from #${issue.number}`)
           }
           for (const push of result.plan.toPush) {
-            context.out(`  push    ${pad(push.item.ref, 10)} → #${push.number} ${push.state}`)
+            const text = [
+              push.title === undefined ? '' : ', title',
+              push.body === undefined ? '' : ', description',
+            ].join('')
+            context.out(
+              `  push    ${pad(push.item.ref, 10)} → #${push.number} ${push.state}${text}`,
+            )
           }
           explainDoubt()
           context.out('')

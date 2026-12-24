@@ -15,7 +15,7 @@
 import type { Item, ItemType, Project, Status } from '../model/types.ts'
 import { byOrder, keysBetween } from '../order/fractional.ts'
 import { refAt } from '../ops/author.ts'
-import type { OperationBody } from '../ops/types.ts'
+import type { Operation, OperationBody } from '../ops/types.ts'
 
 export type RemoteIssue = {
   readonly number: number
@@ -140,6 +140,15 @@ export function membersForHandles(project: Project, logins: readonly string[]): 
   return [...new Set(found)]
 }
 
+/** What an issue is told: its state, and the text that was edited on the card. */
+export type IssuePush = {
+  readonly item: Item
+  readonly number: number
+  readonly state: 'open' | 'closed'
+  readonly title?: string
+  readonly body?: string
+}
+
 export type IssueSyncPlan = {
   readonly repository: string
   /** Issues with no matching item: they become new cards. */
@@ -147,16 +156,30 @@ export type IssueSyncPlan = {
   /** Items whose issue moved on: the card catches up. */
   readonly toUpdate: readonly { readonly item: Item; readonly issue: RemoteIssue }[]
   /** Items closed here whose issue is still open, and the reverse. */
-  readonly toPush: readonly {
-    readonly item: Item
-    readonly number: number
-    readonly state: 'open' | 'closed'
-  }[]
+  readonly toPush: readonly IssuePush[]
   /**
    * Cards that carry the number of an issue here, and may mean another one.
    * Nothing is done about either until a person says which it is.
    */
   readonly unconfirmed: readonly { readonly item: Item; readonly issue: RemoteIssue }[]
+}
+
+/** Every title and description each card has had, read off the log. */
+function textsHeld(log: readonly Operation[]): (itemId: string, text: string) => boolean {
+  const held = new Set<string>()
+  const keep = (itemId: string, text: string | undefined) => {
+    if (text !== undefined) held.add(`${itemId} ${text}`)
+  }
+  for (const operation of log) {
+    if (operation.kind === 'item.create') {
+      keep(operation.item.id, operation.item.title)
+      keep(operation.item.id, operation.item.description)
+    } else if (operation.kind === 'item.set') {
+      keep(operation.itemId, operation.patch.title)
+      keep(operation.itemId, operation.patch.description)
+    }
+  }
+  return (itemId, text) => held.has(`${itemId} ${text}`)
 }
 
 /**
@@ -171,13 +194,28 @@ export type IssueSyncPlan = {
  * close somebody's issue in a repository the card has nothing to do with. The
  * same number in another repository is another issue, unless the title is the
  * same too: that is what a renamed repository looks like, so it is asked about.
+ *
+ * The text of a card is only sent over one the card has had itself, which is
+ * what `log` is for. Any other text is an edit made on the forge that nobody
+ * here has seen, and a card can be the newer one because it was merely moved.
  */
 export function planIssueSync(
   project: Project,
   issues: readonly RemoteIssue[],
   doneStatusIds: ReadonlySet<string>,
   repository: string,
+  log: readonly Operation[] = [],
 ): IssueSyncPlan {
+  const wasHeld = textsHeld(log)
+  const push = (item: Item, issue: RemoteIssue, state: 'open' | 'closed'): IssuePush => ({
+    item,
+    number: issue.number,
+    state,
+    ...(item.title !== issue.title && wasHeld(item.id, issue.title) ? { title: item.title } : {}),
+    ...(item.description !== issue.body && wasHeld(item.id, issue.body)
+      ? { body: item.description }
+      : {}),
+  })
   const byNumber = new Map<number, Item>()
   const doubtful: { item: Item; number: number; elsewhere: boolean }[] = []
   for (const item of project.items) {
@@ -190,7 +228,7 @@ export function planIssueSync(
 
   const toCreate: RemoteIssue[] = []
   const toUpdate: { item: Item; issue: RemoteIssue }[] = []
-  const toPush: { item: Item; number: number; state: 'open' | 'closed' }[] = []
+  const toPush: IssuePush[] = []
   const unconfirmed: { item: Item; issue: RemoteIssue }[] = []
 
   for (const issue of issues) {
@@ -214,7 +252,7 @@ export function planIssueSync(
       // merge refuses — but here there is no shared counter to appeal to, and
       // saying so is better than pretending the ambiguity does not exist.
       if (item.updatedAt >= issue.updatedAt) {
-        toPush.push({ item, number: issue.number, state: closedHere ? 'closed' : 'open' })
+        toPush.push(push(item, issue, closedHere ? 'closed' : 'open'))
       } else {
         toUpdate.push({ item, issue })
       }
@@ -224,7 +262,7 @@ export function planIssueSync(
     if (item.title !== issue.title || item.description !== issue.body) {
       if (issue.updatedAt > item.updatedAt) toUpdate.push({ item, issue })
       else if (item.updatedAt > issue.updatedAt) {
-        toPush.push({ item, number: issue.number, state: closedHere ? 'closed' : 'open' })
+        toPush.push(push(item, issue, closedHere ? 'closed' : 'open'))
       }
     }
   }
@@ -244,7 +282,8 @@ export function failedNotice(failed: readonly FailedPush[]): string | null {
 }
 
 /**
- * Write the state of finished and reopened cards to the forge.
+ * Write the state of finished and reopened cards to the forge, and the text of
+ * those edited here: left out, the next sync would take the old one back.
  *
  * One issue we cannot write does not stop the rest, and is not forgotten
  * either: a card that says done beside an issue that is still open is exactly
@@ -256,9 +295,9 @@ export async function pushStates(
 ): Promise<{ readonly pushed: number; readonly failed: readonly FailedPush[] }> {
   let pushed = 0
   const failed: FailedPush[] = []
-  for (const { number, state } of plan.toPush) {
+  for (const { item: _, number, ...patch } of plan.toPush) {
     try {
-      await connector.updateIssue(number, { state })
+      await connector.updateIssue(number, patch)
       pushed++
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'the forge gave no reason.'
