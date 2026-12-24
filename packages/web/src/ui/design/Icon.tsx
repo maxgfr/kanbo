@@ -10,7 +10,6 @@
 export type IconName =
   | 'board'
   | 'table'
-  | 'backlog'
   | 'calendar'
   | 'roadmap'
   | 'metrics'
@@ -43,7 +42,6 @@ export type IconName =
 const PATHS: Record<IconName, string> = {
   board: 'M2.5 3h3v10h-3zM6.5 3h3v6.5h-3zM10.5 3h3v8.5h-3z',
   table: 'M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6M10 6.5v6',
-  backlog: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01',
   calendar: 'M2.5 4.5h11v9h-11zM2.5 7.5h11M5.5 2.5v3M10.5 2.5v3',
   roadmap: 'M2 4.5h5M6 8h6M9 11.5h5M7 4.5v0M7 4.5a1 1 0 0 0 0 3M11 8a1 1 0 0 1 0 3',
   metrics: 'M2.5 13.5V2.5M2.5 13.5h11M5 11V8M8 11V4.5M11 11V6.5',

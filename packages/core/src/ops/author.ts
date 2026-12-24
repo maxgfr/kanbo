@@ -141,34 +141,11 @@ export function operationsForDrop(
   statusId: string,
   index: number,
 ): readonly OperationBody[] {
-  const column = project.items.filter((item) => item.statusId === statusId)
-  return dropAmong(column, itemId, statusId, index)
-}
+  const column = project.items
+    .filter((item) => item.statusId === statusId && item.id !== itemId && !item.archived)
+    .toSorted(byOrder)
 
-/**
- * The same for the backlog, which is one list of every column's cards.
- *
- * Making room is the ordinary case there. Keys are only given out within a
- * column, so the first card of each one usually has the very same key.
- */
-export function operationsForBacklogDrop(
-  project: Project,
-  itemId: string,
-  index: number,
-): readonly OperationBody[] {
-  const item = itemById(project, itemId)
-  return item ? dropAmong(project.items, itemId, item.statusId, index) : []
-}
-
-function dropAmong(
-  items: readonly Item[],
-  itemId: string,
-  statusId: string,
-  index: number,
-): readonly OperationBody[] {
-  const others = items.filter((item) => item.id !== itemId && !item.archived).toSorted(byOrder)
-
-  const { order, rekeyed } = makeRoom(others, index)
+  const { order, rekeyed } = makeRoom(column, index)
   return [
     ...rekeyed.map(({ of, order: key }) => ({
       kind: 'item.set' as const,
