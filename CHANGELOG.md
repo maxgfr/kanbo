@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.12](https://github.com/maxgfr/kanbo/compare/v0.4.11...v0.4.12) (2026-12-24)
+
+
+### Bug Fixes
+
+* send the security headers of the container with the pages too ([8a3c6b8](https://github.com/maxgfr/kanbo/commit/8a3c6b8b3f932a83038ea98bb6f2532207d62733))
+
 ## [0.4.11](https://github.com/maxgfr/kanbo/compare/v0.4.10...v0.4.11) (2026-12-23)
 
 
