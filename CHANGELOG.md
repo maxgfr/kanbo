@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here, generated automatically from the [Conventional Commits](https://www.conventionalcommits.org/) by [semantic-release](https://github.com/semantic-release/semantic-release).
 
+## [0.4.14](https://github.com/maxgfr/kanbo/compare/v0.4.13...v0.4.14) (2026-12-24)
+
+
+### Bug Fixes
+
+* **cli:** exit with 1 when issues or sync did only part of the work ([f87ac6c](https://github.com/maxgfr/kanbo/commit/f87ac6cd29df60f516542bfcaad28d27d761a6d1))
+* **issues:** read every issue, not only the first hundred ([68813d7](https://github.com/maxgfr/kanbo/commit/68813d7b3f7fc2b5a684278287ecfb936ce4e88e))
+* **issues:** send the text edited on a card to its issue ([555b3af](https://github.com/maxgfr/kanbo/commit/555b3af92bfc27ef0c430d9e9cb7efa344891c98))
+
 ## [0.4.13](https://github.com/maxgfr/kanbo/compare/v0.4.12...v0.4.13) (2026-12-24)
 
 
