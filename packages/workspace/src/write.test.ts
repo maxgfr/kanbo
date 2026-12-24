@@ -2,11 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { FIRST_KEY, byOrder, newItem } from '@kanbo/core'
+import { FIRST_KEY, byOrder, exportJson, newItem } from '@kanbo/core'
 
 import { openWorkspace } from './session.ts'
 import { columnReorder } from './write-more.ts'
-import { claimMe, init, itemAssign, itemCreate, itemMove } from './write.ts'
+import { claimMe, importOperations, init, itemAssign, itemCreate, itemMove } from './write.ts'
 
 /**
  * The write actions, against a real store in a scratch directory.
@@ -147,5 +147,35 @@ describe('moving a card', () => {
       names.at(-1),
       ...others,
     ])
+  })
+})
+
+/**
+ * A command holds the project it opened while it waits: for a paste, for a
+ * forge, for whoever drives the MCP server. The board moves on meanwhile.
+ */
+describe('two commands at once', () => {
+  it('keeps the card another command added while this one was waiting', async () => {
+    const { workspace } = await init(await openWorkspace(root), 'Apollo', 'APL')
+    const waiting = await openWorkspace(root)
+    const { result: card } = await itemCreate(workspace, { title: 'Added meanwhile' })
+
+    const { workspace: after } = await itemCreate(waiting, { title: 'Added last' })
+    const stored = await openWorkspace(root)
+    expect(stored.project.items.map((item) => item.title).toSorted()).toEqual([
+      'Added last',
+      'Added meanwhile',
+    ])
+    expect(after.project.items).toContainEqual(expect.objectContaining({ id: card.id }))
+  })
+
+  it('keeps it through an import too', async () => {
+    const { workspace } = await init(await openWorkspace(root), 'Apollo', 'APL')
+    const waiting = await openWorkspace(root)
+    const backup = exportJson(workspace.log, 0)
+    await itemCreate(workspace, { title: 'Added meanwhile' })
+
+    await importOperations(waiting, backup)
+    expect((await openWorkspace(root)).project.items).toHaveLength(1)
   })
 })

@@ -72,6 +72,16 @@ async function saveLog(ports: Ports, log: readonly Operation[]): Promise<void> {
   await ports.storage.set(LOG_KEY, new TextEncoder().encode(JSON.stringify(log)))
 }
 
+/**
+ * This log, with whatever another command wrote since it was read.
+ *
+ * A command can hold its log for minutes, waiting for a paste or a forge.
+ * Saving only what it holds would erase everything added meanwhile.
+ */
+async function withStored(ports: Ports, log: readonly Operation[]): Promise<readonly Operation[]> {
+  return mergeLogs(await loadLog(ports), log)
+}
+
 async function readMe(ports: Ports): Promise<string | null> {
   const stored = await ports.storage.get(ME_KEY)
   return stored ? new TextDecoder().decode(stored) : null
@@ -101,8 +111,9 @@ function build(
        * change made from a terminal was signed by nobody and the history could
        * never name a CLI user — while knowing exactly who they were.
        */
-      const emit = operationBuilder(ports, { deviceId: device, authorId: meId }, log)
-      const merged = mergeLogs(log, bodies.map(emit))
+      const current = await withStored(ports, log)
+      const emit = operationBuilder(ports, { deviceId: device, authorId: meId }, current)
+      const merged = mergeLogs(current, bodies.map(emit))
       await saveLog(ports, merged)
       return build(root, ports, device, merged, meId)
     },
@@ -127,11 +138,15 @@ export async function openWorkspace(root: string = defaultRoot()): Promise<Works
   return build(root, ports, device, await loadLog(ports), await readMe(ports))
 }
 
-/** Replace the whole log — the one write that is not an append. Used by import and sync. */
+/**
+ * Take in a whole log — the one write that is not an append. Used by import and
+ * sync, which both hold a union of this store and something else.
+ */
 export async function replaceLog(
   workspace: Workspace,
   log: readonly Operation[],
 ): Promise<Workspace> {
-  await saveLog(workspace.ports, log)
-  return build(workspace.root, workspace.ports, workspace.device, log, workspace.meId)
+  const merged = await withStored(workspace.ports, log)
+  await saveLog(workspace.ports, merged)
+  return build(workspace.root, workspace.ports, workspace.device, merged, workspace.meId)
 }
